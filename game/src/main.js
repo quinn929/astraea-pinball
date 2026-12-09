@@ -1,9 +1,11 @@
+import * as THREE from '../vendor/three.module.min.js';
 import { CABINET_INNER_RIGHT, FIXED_DT, PLUNGER_WALL_X } from './config.js';
 import { createRng } from './rng.js';
-import { createTableLayout, sampleRampPoint } from './tableLayout.js';
-import { stepPhysics } from './physics.js';
+import { createTableGeometry, sampleRampPoint3D } from './tableGeometry.js';
+import { stepPhysics } from './physicsEngine.js';
 import {
   addPopup,
+  addShockwave,
   createGameState,
   cycleRolloverLamps,
   nudgeTable,
@@ -12,37 +14,67 @@ import {
   saveHighScore,
   spawnSparks,
   triggerDmdBanner,
-} from './rules.js';
-import { createAudioEngine } from './audio.js';
-import { buildPlayfieldArtwork } from './artwork.js';
-import { createRenderer } from './renderer.js';
-import { createDmdRenderer } from './dmd.js';
-import { createHudController } from './hud.js';
-import { createInputController } from './input.js';
+} from './rulesEngine.js';
+import { createSoundEngine } from './soundEngine.js';
+import { buildPlayfieldTextures } from './playfieldArt.js';
+import { buildPinballScene } from './sceneBuilder.js';
+import { createVfxSystem } from './vfxSystem.js';
+import { createCameraRig } from './cameraRig.js';
+import { createDmdDisplay } from './dmdDisplay.js';
+import { createHudController } from './hudController.js';
+import { createInputController } from './inputController.js';
 
 const params = new URLSearchParams(window.location.search);
 const shotMode = params.get('shot');
 const seedVal = Number(params.get('seed') ?? '1') || 1;
 
 const rng = createRng(seedVal);
-const layout = createTableLayout();
+const layout = createTableGeometry();
 const state = createGameState();
-const audio = createAudioEngine();
+const audio = createSoundEngine();
 
-const tableCanvas = document.getElementById('table-canvas');
+const glCanvas = document.getElementById('gl-canvas');
+const calloutLayer = document.getElementById('callout-layer');
 const dmdCanvas = document.getElementById('dmd-canvas');
-const tiltCanvas = document.getElementById('tilt-canvas');
 const plungerCanvas = document.getElementById('plunger-canvas');
 const plungerInteractive = document.getElementById('plunger-interactive');
 
-const bakedArtwork = buildPlayfieldArtwork();
-const tableRenderer = createRenderer(tableCanvas, bakedArtwork);
-const dmdRenderer = createDmdRenderer(dmdCanvas, tiltCanvas, plungerCanvas);
+// Three.js WebGL2 Renderer
+const renderer = new THREE.WebGLRenderer({
+  canvas: glCanvas,
+  antialias: true,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-function makeBall(x, y, vx = 0, vy = 0) {
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(41, 1280 / 720, 0.2, 80);
+
+const textures = buildPlayfieldTextures();
+const pinball3d = buildPinballScene({ scene, layout, textures });
+const vfx = createVfxSystem({ scene, camera, overlayContainer: calloutLayer });
+const cameraRig = createCameraRig(camera);
+const dmdDisplay = createDmdDisplay(dmdCanvas, plungerCanvas);
+
+function resizeViewport() {
+  const w = window.innerWidth || 1280;
+  const h = window.innerHeight || 720;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+resizeViewport();
+window.addEventListener('resize', resizeViewport);
+
+function makeBall(x, y, vx = 0, vy = 0, z = 0) {
   return {
     x,
     y,
+    z,
     vx,
     vy,
     layer: 0,
@@ -53,7 +85,19 @@ function makeBall(x, y, vx = 0, vy = 0) {
     vaultTimer: 0,
     insideRollover: {},
     insideSpinner: false,
+    trail: [],
   };
+}
+
+function seedTrail(ball, steps = 12, stepDt = 0.008) {
+  ball.trail = [];
+  for (let i = 0; i < steps; i++) {
+    ball.trail.push({
+      x: ball.x - ball.vx * stepDt * i,
+      y: ball.y - ball.vy * stepDt * i,
+      z: Math.max(0, (ball.z ?? 0) - i * 0.4),
+    });
+  }
 }
 
 let balls = [makeBall((PLUNGER_WALL_X + CABINET_INNER_RIGHT) / 2, 648)];
@@ -75,12 +119,16 @@ function resetPlayfieldForNewGame() {
   state.bestCombo = 0;
   state.comboTimer = 0;
   state.rampShots = 0;
+  state.bumperHits = 0;
   state.vaultLocks = 0;
   state.lockLit = false;
   state.multiballActive = false;
+  state.wizardModeActive = false;
   state.jackpotLit = false;
-  state.kickbackLit = true; // Start Ball 1 with Kickback ready to reward opening play
+  state.kickbackLit = true;
   state.ballSaveTimer = 0;
+  state.skillShotTimer = 0;
+  state.petals = { solar: false, lunar: false, comet: false, astral: false };
   state.ballInShooter = true;
   state.plungerCharge = 0;
   state.tiltMeter = 0;
@@ -88,8 +136,12 @@ function resetPlayfieldForNewGame() {
   state.scoreLog = [];
   state.floatingPopups = [];
   state.sparks = [];
+  state.shockwaves = [];
 
-  for (const t of layout.dropTargets) t.up = true;
+  for (const t of layout.dropTargets) {
+    t.up = true;
+    t.dropAnim = 0;
+  }
   layout.rollovers[0].lit = true;
   layout.rollovers[1].lit = false;
   layout.rollovers[2].lit = false;
@@ -100,93 +152,82 @@ function resetPlayfieldForNewGame() {
 }
 
 const hud = createHudController({
-  onStartGame() {
+  onStartClick: () => {
     audio.unlock();
     resetPlayfieldForNewGame();
   },
-  onToggleAudio() {
-    return audio.toggle();
+  onToggleAudio: () => {
+    const on = audio.toggle();
+    hud.syncAudioButton(on);
+  },
+  onCycleCamera: () => {
+    cameraRig.cyclePreset(state);
   },
 });
+hud.syncAudioButton(audio.isEnabled());
 
 const input = createInputController({
-  tableCanvas,
+  stageElement: glCanvas,
   plungerElement: plungerInteractive,
   onUnlockAudio: () => audio.unlock(),
-  onStartIfOverlay: () => {
-    if (state.phase !== 'playing') {
-      resetPlayfieldForNewGame();
-      return true;
-    }
-    return false;
-  },
   onLeftFlip: (down) => {
-    if (state.phase !== 'playing' || state.tilted) return;
     if (down) {
       audio.playFlipperUp();
-      cycleRolloverLamps(layout, -1);
+      cycleRolloverLamps(layout.rollovers, -1);
     } else {
       audio.playFlipperDown();
     }
   },
   onRightFlip: (down) => {
-    if (state.phase !== 'playing' || state.tilted) return;
     if (down) {
       audio.playFlipperUp();
-      cycleRolloverLamps(layout, 1);
+      cycleRolloverLamps(layout.rollovers, 1);
     } else {
       audio.playFlipperDown();
     }
   },
-  onNudge: (dirX) => {
-    nudgeTable(state, balls, layout, dirX, audio);
-  },
+  onNudge: (dirX) => nudgeTable(state, balls, dirX, -0.65, audio),
   onToggleAudio: () => {
-    const isOn = audio.toggle();
-    hud.syncAudioLabel(isOn);
+    const on = audio.toggle();
+    hud.syncAudioButton(on);
+  },
+  onCycleCamera: () => cameraRig.cyclePreset(state),
+  onStartIfOverlay: () => {
+    if (state.phase === 'title' || state.phase === 'gameover') {
+      resetPlayfieldForNewGame();
+      return true;
+    }
+    return false;
   },
 });
 
-// Scale cabinet smoothly if viewport is smaller than 1280x720
-function fitCabinetToViewport() {
-  const cabinet = document.getElementById('cabinet');
-  const scale = Math.min(1, window.innerWidth / 1280, window.innerHeight / 720);
-  if (scale < 0.999) {
-    cabinet.style.transform = `scale(${scale})`;
-    cabinet.style.margin = '0';
-  } else {
-    cabinet.style.transform = '';
-    cabinet.style.margin = '0 auto';
-  }
-}
-window.addEventListener('resize', fitCabinetToViewport);
-fitCabinetToViewport();
-
-// Deterministic shot setups for ?shot=cover|flipper|multiball|title&seed=1
 function applyDeterministicShot(mode) {
   if (!mode) return false;
+  cameraRig.setShotCamera(mode);
+
   if (mode === 'title') {
     state.phase = 'title';
     state.score = 0;
     state.vaultLocks = 2;
     state.lockLit = true;
-    state.kickbackLit = true;
     state.multiplier = 4;
-    layout.rollovers[0].lit = true;
+    state.kickbackLit = true;
+    state.petals = { solar: true, lunar: true, comet: false, astral: false };
     layout.rollovers[1].lit = true;
-    layout.rollovers[2].lit = false;
-    layout.bumpers[0].pulse = 0.7;
-    layout.bumpers[1].pulse = 0.4;
+    layout.bumpers[0].pulse = 0.65;
+    layout.bumpers[1].pulse = 0.45;
     balls = [makeBall((PLUNGER_WALL_X + CABINET_INNER_RIGHT) / 2, 648)];
+    pushScoreLog(state, 'ECLIPSE JACKPOT', 50000, 'ruby');
+    pushScoreLog(state, 'VAULT LOCK BONUS', 10000, 'gold');
+    pushScoreLog(state, 'ORBITAL RAMP', 6000, 'teal');
     return true;
   }
 
   state.phase = 'playing';
   state.ballInShooter = false;
-  state.scoreLog = [];
 
   if (mode === 'cover') {
-    state.score = 64850;
+    state.score = 184650;
     state.ballNumber = 2;
     state.multiplier = 4;
     state.comboCount = 3;
@@ -195,41 +236,40 @@ function applyDeterministicShot(mode) {
     state.lockLit = true;
     state.kickbackLit = true;
     state.ballSaveTimer = 9.5;
-    state.bonusBase = 8400;
-    layout.dropTargets[0].up = false;
-    layout.dropTargets[1].up = false;
-    layout.dropTargets[2].up = true;
+    state.petals = { solar: true, lunar: true, comet: false, astral: false };
     layout.rollovers[0].lit = true;
     layout.rollovers[1].lit = true;
-    layout.rollovers[2].lit = false;
-    layout.bumpers[0].pulse = 0.92;
+    layout.bumpers[0].pulse = 0.9;
     layout.bumpers[2].pulse = 0.45;
-    layout.flippers[0].angle = layout.flippers[0].activeAngle * 0.55;
+    layout.vault.pulse = 0.85;
+    layout.dropTargets[0].up = false;
+    layout.dropTargets[0].dropAnim = 1;
 
     const orbital = layout.ramps[0];
     const dist = orbital.totalLength * 0.34;
-    const sample = sampleRampPoint(orbital, dist);
-    const b1 = makeBall(sample.x, sample.y, sample.tx * orbital.speed, sample.ty * orbital.speed);
-    b1.layer = 1;
-    b1.ramp = orbital;
-    b1.rampDist = dist;
-    balls = [b1];
+    const sample = sampleRampPoint3D(orbital, dist);
+    const b = makeBall(sample.x, sample.y, sample.tx * orbital.speed, sample.ty * orbital.speed, sample.z);
+    b.layer = 1;
+    b.ramp = orbital;
+    b.rampDist = dist;
+    seedTrail(b, 14, 0.008);
+    balls = [b];
 
-    spawnSparks(state, rng, layout.bumpers[0].x, layout.bumpers[0].y, '#FF9F1C', 20, 220);
-    spawnSparks(state, rng, sample.x, sample.y, '#2EC4B6', 14, 150);
-    addPopup(state, 122, 92, '+24,000 ORBITAL RAMP 3X', '#2EC4B6');
-    addPopup(state, 240, 248, '+3,000 SUN BUMPER', '#FFB703');
-    triggerDmdBanner(state, 'ORBITAL RAMP 3X!', '+24,000 SKYWAY COMBO', 5);
-    pushScoreLog(state, 'SPINNER X6', 2100, 'gold');
-    pushScoreLog(state, 'TARGET R', 4800, 'teal');
-    pushScoreLog(state, 'SUN BUMPER', 3000, 'amber');
-    pushScoreLog(state, 'LOCK 2 ARMED', 10000, 'gold');
+    addShockwave(state, layout.bumpers[0].x, layout.bumpers[0].y, '#FF9E1B', 82, 4);
+    state.shockwaves[0].life = 0.24;
+    spawnSparks(state, rng, layout.bumpers[0].x, layout.bumpers[0].y, '#FF9E1B', 26, 250, 18);
+    spawnSparks(state, rng, sample.x, sample.y, '#2BF0DF', 18, 190, sample.z + 10);
+    addPopup(state, 240, 146, '+24,000 ORBITAL RAMP 3X', '#2BF0DF', 68);
+    triggerDmdBanner(state, 'ORBITAL RAMP 3X!', 'VAULT LOCK LIT • +24,000', 5);
     pushScoreLog(state, 'ORBITAL RAMP 3X', 24000, 'teal');
+    pushScoreLog(state, 'SOLAR PETAL LIT', 10000, 'gold');
+    pushScoreLog(state, 'SUN BUMPER', 3000, 'amber');
+    pushScoreLog(state, 'SPINNER X6', 2100, 'amber');
     return true;
   }
 
   if (mode === 'flipper') {
-    state.score = 41200;
+    state.score = 68400;
     state.ballNumber = 2;
     state.multiplier = 2;
     state.comboCount = 2;
@@ -237,72 +277,83 @@ function applyDeterministicShot(mode) {
     state.vaultLocks = 1;
     state.lockLit = true;
     state.kickbackLit = true;
-    state.ballSaveTimer = 7.0;
-    state.bonusBase = 5200;
-    state.tiltMeter = 0.8;
+    state.ballSaveTimer = 10.4;
+    state.petals = { solar: false, lunar: true, comet: false, astral: true };
+    layout.rollovers[0].lit = true;
     layout.dropTargets[0].up = false;
+    layout.dropTargets[0].dropAnim = 1;
     layout.dropTargets[1].up = false;
+    layout.dropTargets[1].dropAnim = 1;
     layout.dropTargets[2].up = false;
-    layout.dropTargets[2].hitFlash = 0.85;
-    layout.slingshots[0].pulse = 0.85;
-    layout.flippers[1].angle = layout.flippers[1].activeAngle;
-    layout.flippers[2].angle = layout.flippers[2].activeAngle;
+    layout.dropTargets[2].dropAnim = 1;
+    layout.flippers[0].angle = layout.flippers[0].activeAngle * 0.85;
+    layout.flippers[0].angularVel = -19;
+    layout.vault.pulse = 0.9;
 
-    const b = makeBall(245, 456, -420, -780);
+    const b = makeBall(248, 520, -340, -820, 0);
+    seedTrail(b, 14, 0.008);
     balls = [b];
-    spawnSparks(state, rng, 102, 386, '#2EC4B6', 18, 210);
-    spawnSparks(state, rng, 345, 592, '#F3D06B', 12, 160);
-    addPopup(state, 212, 412, '+8,000 DROP TARGET BANK', '#F3D06B');
-    triggerDmdBanner(state, 'DROP TARGET BANK', '+8,000 LOCK LIT!', 5);
-    pushScoreLog(state, 'MOON BUMPER', 1500, 'amber');
-    pushScoreLog(state, 'ECLIPSE RAMP', 15000, 'teal');
-    pushScoreLog(state, 'SLINGSHOT', 900, 'amber');
-    pushScoreLog(state, 'TARGET C', 2400, 'teal');
+
+    addShockwave(state, 246, 588, '#FFE082', 64, 4);
+    state.shockwaves[0].life = 0.28;
+    spawnSparks(state, rng, 250, 594, '#FFE082', 24, 230, 14);
+    spawnSparks(state, rng, 96, 382, '#2BF0DF', 16, 180, 12);
+    addPopup(state, 366, 444, '+16,000 BANK CLEAR • AIM VAULT', '#FFE082', 30);
+    triggerDmdBanner(state, 'A-R-C BANK CLEAR!', 'SHOOT VAULT LOCK +16,000', 5);
     pushScoreLog(state, 'A-R-C BANK CLEAR', 16000, 'gold');
+    pushScoreLog(state, 'TARGET C', 2400, 'teal');
+    pushScoreLog(state, 'ECLIPSE RAMP', 15000, 'teal');
     return true;
   }
 
   if (mode === 'multiball') {
-    state.score = 148650;
+    state.score = 342800;
     state.ballNumber = 3;
-    state.multiplier = 6;
-    state.comboCount = 4;
-    state.rampShots = 7;
+    state.multiplier = 8;
+    state.comboCount = 5;
+    state.rampShots = 9;
     state.vaultLocks = 3;
     state.multiballActive = true;
+    state.wizardModeActive = true;
     state.jackpotLit = true;
     state.kickbackLit = true;
-    state.ballSaveTimer = 11.2;
-    state.bonusBase = 16500;
-    layout.rollovers[0].lit = true;
-    layout.rollovers[1].lit = true;
-    layout.rollovers[2].lit = true;
-    layout.bumpers[1].pulse = 0.95;
-    layout.vault.pulse = 0.8;
-    layout.flippers[0].angle = layout.flippers[0].activeAngle * 0.7;
+    state.ballSaveTimer = 14.2;
+    state.petals = { solar: true, lunar: true, comet: true, astral: true };
+    layout.rollovers.forEach((r) => (r.lit = true));
+    layout.bumpers[1].pulse = 1.0;
+    layout.bumpers[0].pulse = 0.6;
+    layout.vault.pulse = 0.95;
+    layout.flippers[1].angle = layout.flippers[1].activeAngle * 0.78;
+    layout.flippers[1].angularVel = 18;
 
     const eclipse = layout.ramps[1];
-    const dist = eclipse.totalLength * 0.23;
-    const sample = sampleRampPoint(eclipse, dist);
-    const b1 = makeBall(sample.x, sample.y, sample.tx * eclipse.speed, sample.ty * eclipse.speed);
+    const dist = eclipse.totalLength * 0.54;
+    const sample = sampleRampPoint3D(eclipse, dist);
+    const b1 = makeBall(sample.x, sample.y, sample.tx * eclipse.speed, sample.ty * eclipse.speed, sample.z);
     b1.layer = 1;
     b1.ramp = eclipse;
     b1.rampDist = dist;
+    seedTrail(b1, 14, 0.008);
 
-    const b2 = makeBall(320, 232, -260, 320);
-    const b3 = makeBall(226, 560, 140, 390);
+    const b2 = makeBall(256, 355, -240, 360, 0);
+    seedTrail(b2, 13, 0.008);
+
+    const b3 = makeBall(346, 520, -180, -450, 0);
+    seedTrail(b3, 13, 0.008);
     balls = [b1, b2, b3];
 
-    spawnSparks(state, rng, layout.bumpers[1].x, layout.bumpers[1].y, '#2EC4B6', 24, 240);
-    spawnSparks(state, rng, sample.x, sample.y, '#FFB703', 18, 190);
-    addPopup(state, 464, 96, '+75,000 3X JACKPOT!', '#FF6B1A');
-    addPopup(state, 392, 248, '+4,500 MOON BUMPER', '#2EC4B6');
-    triggerDmdBanner(state, 'ECLIPSE MULTIBALL!', '3X RAMP JACKPOT +75,000', 5);
-    pushScoreLog(state, 'S-U-N 6X MULT', 24000, 'teal');
-    pushScoreLog(state, 'VAULT LOCK 3', 30000, 'gold');
-    pushScoreLog(state, 'MOON BUMPER', 4500, 'amber');
-    pushScoreLog(state, 'ECLIPSE MULTIBALL', 45000, 'ruby');
-    pushScoreLog(state, 'RAMP JACKPOT!', 75000, 'ruby');
+    addShockwave(state, layout.bumpers[1].x, layout.bumpers[1].y, '#2BF0DF', 92, 4);
+    state.shockwaves[0].life = 0.24;
+    addShockwave(state, 300, 428, '#FF2A4B', 148, 4);
+    state.shockwaves[1].life = 0.26;
+    spawnSparks(state, rng, layout.bumpers[1].x, layout.bumpers[1].y, '#2BF0DF', 28, 260, 20);
+    spawnSparks(state, rng, sample.x, sample.y, '#FF6D1A', 24, 220, sample.z + 10);
+    addPopup(state, 444, 154, '+150,000 SUPER JACKPOT!', '#FF6D1A', 76);
+    addPopup(state, 376, 268, '+36,000 MOON HIT', '#2BF0DF', 36);
+    triggerDmdBanner(state, 'GRAND ECLIPSE 8X!', 'SUPER JACKPOT +150,000', 5);
+    pushScoreLog(state, 'SUPER JACKPOT', 150000, 'ruby');
+    pushScoreLog(state, 'GRAND ECLIPSE 8X', 40000, 'ruby');
+    pushScoreLog(state, 'MOON BUMPER 8X', 6000, 'teal');
     return true;
   }
 
@@ -324,15 +375,15 @@ function handleBallDrain(ballIndex) {
     return;
   }
 
-  if (balls.length === 1 && state.multiballActive) {
+  if (balls.length === 1 && (state.multiballActive || state.wizardModeActive)) {
     state.multiballActive = false;
+    state.wizardModeActive = false;
     state.jackpotLit = false;
     state.vaultLocks = 0;
   }
 
   if (balls.length > 0) return;
 
-  // All balls drained for current turn
   audio.playDrain();
   const endBonus = state.tilted ? 0 : state.bonusBase * state.multiplier;
   if (endBonus > 0) {
@@ -349,6 +400,7 @@ function handleBallDrain(ballIndex) {
     state.tilted = false;
     state.tiltMeter = 0;
     state.multiballActive = false;
+    state.wizardModeActive = false;
     state.jackpotLit = false;
     state.ballInShooter = true;
     balls = [makeBall((PLUNGER_WALL_X + CABINET_INNER_RIGHT) / 2, 648)];
@@ -375,13 +427,13 @@ function tick(now) {
       simTime += FIXED_DT;
 
       if (state.phase === 'title') {
-        // Gentle attract-mode light animation
         const idx = Math.floor(simTime * 3) % 3;
         layout.rollovers.forEach((r, i) => {
           r.lit = i === idx;
         });
       } else if (state.phase === 'playing') {
         if (state.ballSaveTimer > 0) state.ballSaveTimer = Math.max(0, state.ballSaveTimer - FIXED_DT);
+        if (state.skillShotTimer > 0) state.skillShotTimer = Math.max(0, state.skillShotTimer - FIXED_DT);
         if (state.comboTimer > 0) {
           state.comboTimer = Math.max(0, state.comboTimer - FIXED_DT);
           if (state.comboTimer === 0) state.comboCount = 0;
@@ -411,10 +463,9 @@ function tick(now) {
         }
       }
 
-      // Decay popups & sparks
       for (let i = state.floatingPopups.length - 1; i >= 0; i--) {
         const p = state.floatingPopups[i];
-        p.y -= 24 * FIXED_DT;
+        p.y -= 20 * FIXED_DT;
         p.life -= FIXED_DT;
         if (p.life <= 0) state.floatingPopups.splice(i, 1);
       }
@@ -422,17 +473,32 @@ function tick(now) {
         const s = state.sparks[i];
         s.x += s.vx * FIXED_DT;
         s.y += s.vy * FIXED_DT;
-        s.vy += 260 * FIXED_DT;
+        s.z = Math.max(0, (s.z ?? 10) + (s.vz ?? 0) * FIXED_DT);
+        s.vz = (s.vz ?? 0) - 480 * FIXED_DT;
         s.life -= FIXED_DT;
         if (s.life <= 0) state.sparks.splice(i, 1);
+      }
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const wv = state.shockwaves[i];
+        wv.life -= FIXED_DT;
+        if (wv.life <= 0) state.shockwaves.splice(i, 1);
       }
 
       accumulator -= FIXED_DT;
     }
   }
 
-  tableRenderer.render({ layout, balls, state, time: simTime });
-  dmdRenderer.update(state, simTime);
+  pinball3d.sync({ layout, balls, state, time: simTime, dt: isFrozenShot ? 0 : FIXED_DT });
+  cameraRig.update(isFrozenShot ? 1 : rawDt, balls, state, rng);
+  renderer.render(scene, camera);
+
+  vfx.sync({
+    balls,
+    state,
+    width: window.innerWidth || 1280,
+    height: window.innerHeight || 720,
+  });
+  dmdDisplay.update(state, simTime);
   hud.update(state, layout);
 
   requestAnimationFrame(tick);

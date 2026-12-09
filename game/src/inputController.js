@@ -1,13 +1,14 @@
 /**
- * Unified keyboard and mouse input controller for Astraea Pinball.
+ * Unified keyboard, mouse, and touch input controller for 3D Astraea Pinball.
  */
 export function createInputController({
-  tableCanvas,
+  stageElement,
   plungerElement,
   onLeftFlip,
   onRightFlip,
   onNudge,
   onToggleAudio,
+  onCycleCamera,
   onStartIfOverlay,
   onUnlockAudio,
 }) {
@@ -18,7 +19,7 @@ export function createInputController({
     plungerReleasePending: false,
   };
 
-  let dragStartY = null;
+  let dragActive = false;
   const heldKeys = new Set();
 
   function setLeft(down) {
@@ -76,6 +77,10 @@ export function createInputController({
     }
     if (code === 'KeyS') {
       onToggleAudio();
+      return;
+    }
+    if (code === 'KeyC') {
+      onCycleCamera();
     }
   });
 
@@ -91,9 +96,7 @@ export function createInputController({
       return;
     }
     if (code === 'KeyZ' || code === 'ArrowLeft' || code === 'ShiftLeft') {
-      if (!heldKeys.has('KeyZ') && !heldKeys.has('ArrowLeft') && !heldKeys.has('ShiftLeft')) {
-        setLeft(false);
-      }
+      if (!heldKeys.has('KeyZ') && !heldKeys.has('ArrowLeft') && !heldKeys.has('ShiftLeft')) setLeft(false);
       return;
     }
     if (code === 'KeyM' || code === 'Slash' || code === 'ArrowRight' || code === 'ShiftRight') {
@@ -103,51 +106,53 @@ export function createInputController({
     }
   });
 
-  // Mouse click/hold on playfield canvas: left half controls left flipper, right half controls right flippers
-  tableCanvas.addEventListener('pointerdown', (e) => {
+  stageElement.addEventListener('pointerdown', (e) => {
     onUnlockAudio();
     if (onStartIfOverlay()) return;
-    const rect = tableCanvas.getBoundingClientRect();
+    const rect = stageElement.getBoundingClientRect();
     const relX = (e.clientX - rect.left) / rect.width;
     if (relX < 0.5) {
       setLeft(true);
-      tableCanvas.dataset.pointerSide = 'left';
+      stageElement.dataset.pointerSide = 'left';
     } else {
       setRight(true);
-      tableCanvas.dataset.pointerSide = 'right';
+      stageElement.dataset.pointerSide = 'right';
     }
-    tableCanvas.setPointerCapture?.(e.pointerId);
+    stageElement.setPointerCapture?.(e.pointerId);
   });
 
-  const releaseCanvasPointer = () => {
-    if (tableCanvas.dataset.pointerSide === 'left') setLeft(false);
-    if (tableCanvas.dataset.pointerSide === 'right') setRight(false);
-    delete tableCanvas.dataset.pointerSide;
+  const releasePointer = () => {
+    if (stageElement.dataset.pointerSide === 'left') setLeft(false);
+    if (stageElement.dataset.pointerSide === 'right') setRight(false);
+    delete stageElement.dataset.pointerSide;
   };
-  tableCanvas.addEventListener('pointerup', releaseCanvasPointer);
-  tableCanvas.addEventListener('pointercancel', releaseCanvasPointer);
+  stageElement.addEventListener('pointerup', releasePointer);
+  stageElement.addEventListener('pointercancel', releasePointer);
 
-  // Mouse drag on Plunger Widget
-  plungerElement.addEventListener('pointerdown', (e) => {
-    onUnlockAudio();
-    dragStartY = e.clientY;
-    state.plungerCharging = true;
-    state.plungerReleasePending = false;
-    plungerElement.setPointerCapture?.(e.pointerId);
-  });
+  if (plungerElement) {
+    plungerElement.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      onUnlockAudio();
+      if (onStartIfOverlay()) return;
+      dragActive = true;
+      state.plungerCharging = true;
+      state.plungerReleasePending = false;
+      plungerElement.setPointerCapture?.(e.pointerId);
+    });
 
-  plungerElement.addEventListener('pointerup', () => {
-    if (dragStartY !== null) {
-      dragStartY = null;
+    plungerElement.addEventListener('pointerup', () => {
+      if (dragActive) {
+        dragActive = false;
+        state.plungerCharging = false;
+        state.plungerReleasePending = true;
+      }
+    });
+
+    plungerElement.addEventListener('pointercancel', () => {
+      dragActive = false;
       state.plungerCharging = false;
-      state.plungerReleasePending = true;
-    }
-  });
-
-  plungerElement.addEventListener('pointercancel', () => {
-    dragStartY = null;
-    state.plungerCharging = false;
-  });
+    });
+  }
 
   return state;
 }

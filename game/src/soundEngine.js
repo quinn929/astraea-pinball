@@ -1,7 +1,8 @@
 /**
- * Zero-dependency Web Audio synthesizer for authentic mechanical pinball sounds.
+ * Zero-dependency Web Audio synthesizer for authentic mechanical pinball chimes,
+ * solenoid clacks, spinner ticks, and multiball fanfares.
  */
-export function createAudioEngine() {
+export function createSoundEngine() {
   let ctx = null;
   let enabled = true;
 
@@ -50,15 +51,19 @@ export function createAudioEngine() {
       return enabled;
     },
     playFlipperUp() {
-      tone(190, 95, 0.055, 'square', 0.10);
-      tone(540, 260, 0.03, 'triangle', 0.06);
+      tone(195, 92, 0.055, 'square', 0.1);
+      tone(560, 270, 0.03, 'triangle', 0.06);
     },
     playFlipperDown() {
       tone(125, 70, 0.04, 'triangle', 0.06);
     },
-    playBumper() {
+    playFlipperHit() {
+      tone(290, 140, 0.045, 'triangle', 0.07);
+    },
+    playBumper(id) {
+      const chime = id === 'sun' ? 784 : id === 'moon' ? 659 : 880;
       tone(145, 55, 0.09, 'sawtooth', 0.14);
-      tone(660, 880, 0.11, 'sine', 0.09);
+      tone(chime, chime * 1.25, 0.11, 'sine', 0.09);
     },
     playSlingshot() {
       tone(220, 90, 0.075, 'triangle', 0.12);
@@ -67,11 +72,6 @@ export function createAudioEngine() {
       tone(420, 180, 0.08, 'square', 0.11);
       tone(780, 940, 0.09, 'sine', 0.08, 0.02);
     },
-    playBankClear() {
-      tone(523.25, 523.25, 0.11, 'triangle', 0.12, 0);
-      tone(659.25, 659.25, 0.11, 'triangle', 0.12, 0.07);
-      tone(783.99, 783.99, 0.16, 'triangle', 0.14, 0.14);
-    },
     playRollover() {
       tone(740, 980, 0.07, 'sine', 0.08);
     },
@@ -79,32 +79,33 @@ export function createAudioEngine() {
       tone(1250, 720, 0.025, 'square', 0.045);
     },
     playRampEnter() {
-      tone(440, 660, 0.12, 'sine', 0.09);
+      tone(440, 680, 0.12, 'sine', 0.09);
     },
     playRampComplete() {
-      tone(587.33, 587.33, 0.1, 'sine', 0.11, 0);
-      tone(783.99, 783.99, 0.12, 'sine', 0.12, 0.06);
-      tone(1046.5, 1046.5, 0.2, 'triangle', 0.14, 0.12);
+      [587.33, 783.99, 1046.5].forEach((f, i) => tone(f, f, 0.14, 'triangle', 0.12, i * 0.06));
     },
     playVaultLock() {
       tone(330, 440, 0.15, 'triangle', 0.13, 0);
       tone(554.37, 659.25, 0.2, 'sine', 0.12, 0.08);
     },
+    playVaultEject() {
+      tone(240, 520, 0.12, 'triangle', 0.11);
+    },
     playMultiballStart() {
-      [440, 554.37, 659.25, 880, 1108.73].forEach((f, idx) => {
-        tone(f, f * 1.03, 0.18, 'sawtooth', 0.09, idx * 0.065);
+      [440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => {
+        tone(f, f * 1.03, 0.18, 'sawtooth', 0.09, i * 0.065);
       });
     },
     playJackpot() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-        tone(f, f, 0.18, 'triangle', 0.13, idx * 0.055);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        tone(f, f, 0.18, 'triangle', 0.13, i * 0.055);
       });
     },
     playKickback() {
       tone(240, 580, 0.14, 'sawtooth', 0.12);
     },
-    playPlungerLaunch() {
-      tone(140, 380, 0.16, 'sawtooth', 0.12);
+    playLaunch() {
+      tone(140, 390, 0.16, 'sawtooth', 0.12);
     },
     playDrain() {
       tone(180, 52, 0.28, 'sawtooth', 0.13);

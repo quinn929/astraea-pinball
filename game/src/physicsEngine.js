@@ -6,7 +6,7 @@ import {
   PLUNGER_WALL_X,
   SUBSTEPS,
 } from './config.js';
-import { sampleRampPoint } from './tableLayout.js';
+import { sampleRampPoint3D } from './tableGeometry.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -78,7 +78,7 @@ function collideBallCircle(ball, cx, cy, radius, restitution, kickSpeed = 0) {
   return false;
 }
 
-function collideBallFlipper(ball, flipper) {
+function resolveSweptFlipperImpact(ball, flipper) {
   const cos = Math.cos(flipper.angle);
   const sin = Math.sin(flipper.angle);
   const tipX = flipper.px + cos * flipper.length;
@@ -95,10 +95,9 @@ function collideBallFlipper(ball, flipper) {
   const dist = Math.sqrt(distSq);
   const nx = dx / dist;
   const ny = dy / dist;
-  ball.x = cp.x + nx * (minDist + 0.12);
-  ball.y = cp.y + ny * (minDist + 0.12);
+  ball.x = cp.x + nx * (minDist + 0.14);
+  ball.y = cp.y + ny * (minDist + 0.14);
 
-  // Tangential surface velocity omega x r at contact point
   const rx = cp.x - flipper.px;
   const ry = cp.y - flipper.py;
   const surfVx = -flipper.angularVel * ry;
@@ -110,18 +109,22 @@ function collideBallFlipper(ball, flipper) {
 
   if (relVn < 0) {
     const isSnappingUp =
-      (flipper.side === 'left' && flipper.angularVel < -1.5) ||
-      (flipper.side === 'right' && flipper.angularVel > 1.5);
-    const restitution = isSnappingUp ? 0.58 : 0.24;
+      (flipper.side === 'left' && flipper.angularVel < -1.4) ||
+      (flipper.side === 'right' && flipper.angularVel > 1.4);
+    const isRestingHeld = flipper.pressed && Math.abs(flipper.angularVel) < 0.25 && ny < -0.5;
+    const restitution = isSnappingUp ? 0.60 : isRestingHeld ? 0.12 : 0.24;
     const j = -(1 + restitution) * relVn;
     ball.vx += nx * j;
     ball.vy += ny * j;
 
     if (isSnappingUp) {
       const rLen = Math.hypot(rx, ry);
-      const boost = clamp(rLen / flipper.length, 0.25, 1.0) * 340;
-      ball.vx += nx * boost * 0.35 + surfVx * 0.22;
-      ball.vy += ny * boost * 0.88 + surfVy * 0.22;
+      const boost = clamp(rLen / flipper.length, 0.25, 1.0) * 355;
+      ball.vx += nx * boost * 0.36 + surfVx * 0.23;
+      ball.vy += ny * boost * 0.88 + surfVy * 0.23;
+      flipper.cradleBoost = 1;
+    } else if (isRestingHeld) {
+      ball.vx *= 0.88;
     }
     return true;
   }
@@ -153,21 +156,45 @@ function limitBallSpeed(ball) {
   }
 }
 
+function stepRampSplinePhysics(ball, subDt, events) {
+  ball.rampDist += ball.ramp.speed * subDt;
+  const sample = sampleRampPoint3D(ball.ramp, ball.rampDist);
+  ball.x = sample.x;
+  ball.y = sample.y;
+  ball.z = sample.z;
+  ball.vx = sample.tx * ball.ramp.speed;
+  ball.vy = sample.ty * ball.ramp.speed;
+  if (ball.rampDist >= ball.ramp.totalLength) {
+    const finishedRamp = ball.ramp;
+    ball.layer = 0;
+    ball.ramp = null;
+    ball.rampDist = 0;
+    ball.z = 0;
+    ball.vx = finishedRamp.exitVx;
+    ball.vy = finishedRamp.exitVy;
+    ball.rampCooldown = 0.4;
+    events.push({ type: 'ramp_complete', rampId: finishedRamp.id, x: ball.x, y: ball.y });
+  }
+}
+
 export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
   const subDt = dt / SUBSTEPS;
 
-  // Cooldowns & timers
   if (layout.vault.cooldown > 0) layout.vault.cooldown = Math.max(0, layout.vault.cooldown - dt);
   if (layout.kickback.cooldown > 0) layout.kickback.cooldown = Math.max(0, layout.kickback.cooldown - dt);
 
-  for (const b of layout.bumpers) b.pulse = Math.max(0, b.pulse - dt * 4.5);
+  for (const b of layout.bumpers) b.pulse = Math.max(0, b.pulse - dt * 4.2);
   for (const s of layout.slingshots) s.pulse = Math.max(0, s.pulse - dt * 5.0);
   for (const r of layout.rollovers) r.pulse = Math.max(0, r.pulse - dt * 3.5);
-  for (const t of layout.dropTargets) t.hitFlash = Math.max(0, t.hitFlash - dt * 4);
+  for (const f of layout.flippers) f.cradleBoost = Math.max(0, (f.cradleBoost ?? 0) - dt * 6.5);
+  for (const t of layout.dropTargets) {
+    t.hitFlash = Math.max(0, t.hitFlash - dt * 4);
+    const targetAnim = t.up ? 0 : 1;
+    t.dropAnim += (targetAnim - (t.dropAnim ?? 0)) * Math.min(1, dt * 16);
+  }
   layout.vault.pulse = Math.max(0, layout.vault.pulse - dt * 2.5);
   layout.kickback.pulse = Math.max(0, layout.kickback.pulse - dt * 3.0);
 
-  // Spinner inertia & scoring ticks
   if (Math.abs(layout.spinner.spinVel) > 0.2) {
     const prevRot = Math.floor(layout.spinner.phase / Math.PI);
     layout.spinner.phase += layout.spinner.spinVel * dt;
@@ -180,12 +207,10 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
     if (Math.abs(layout.spinner.spinVel) < 1.5) layout.spinner.spinVel = 0;
   }
 
-  // Flipper target states
   layout.flippers[0].pressed = input.leftPressed;
   layout.flippers[1].pressed = input.rightPressed;
   layout.flippers[2].pressed = input.rightPressed;
 
-  // Plunger charging & firing
   if (state.ballInShooter) {
     if (input.plungerCharging) {
       state.plungerCharge = clamp(state.plungerCharge + dt * 1.15, 0, 1);
@@ -204,7 +229,6 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
     }
   }
 
-  // Sub-stepped 480Hz simulation
   for (let s = 0; s < SUBSTEPS; s++) {
     updateFlippers(layout.flippers, subDt, state.tilted);
 
@@ -213,6 +237,7 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
         ball.vaultTimer -= subDt;
         ball.x = layout.vault.x;
         ball.y = layout.vault.y;
+        ball.z = -4;
         ball.vx = 0;
         ball.vy = 0;
         if (ball.vaultTimer <= 0) {
@@ -220,6 +245,7 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
           layout.vault.cooldown = 0.85;
           ball.x = layout.vault.x + 12;
           ball.y = layout.vault.y + 18;
+          ball.z = 0;
           ball.vx = rng.range(80, 190);
           ball.vy = 420;
           events.push({ type: 'vault_eject', x: ball.x, y: ball.y });
@@ -227,51 +253,32 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
         continue;
       }
 
-      // Layer 1: Elevated Ramp Travel
       if (ball.layer === 1 && ball.ramp) {
-        ball.rampDist += ball.ramp.speed * subDt;
-        const sample = sampleRampPoint(ball.ramp, ball.rampDist);
-        ball.x = sample.x;
-        ball.y = sample.y;
-        ball.vx = sample.tx * ball.ramp.speed;
-        ball.vy = sample.ty * ball.ramp.speed;
-        if (ball.rampDist >= ball.ramp.totalLength) {
-          const finishedRamp = ball.ramp;
-          ball.layer = 0;
-          ball.ramp = null;
-          ball.rampDist = 0;
-          ball.vx = finishedRamp.exitVx;
-          ball.vy = finishedRamp.exitVy;
-          ball.rampCooldown = 0.4;
-          events.push({ type: 'ramp_complete', rampId: finishedRamp.id, x: ball.x, y: ball.y });
-        }
+        stepRampSplinePhysics(ball, subDt, events);
         continue;
       }
 
+      ball.z = 0;
       if (ball.rampCooldown > 0) {
         ball.rampCooldown = Math.max(0, ball.rampCooldown - subDt);
       }
 
-      // Layer 0: Gravity & integration
       ball.vy += GRAVITY * subDt;
       ball.vx *= 1 - 0.03 * subDt;
       ball.vy *= 1 - 0.03 * subDt;
       ball.x += ball.vx * subDt;
       ball.y += ball.vy * subDt;
 
-      // Static walls
       for (const w of layout.walls) {
         collideBallSegment(ball, w.x1, w.y1, w.x2, w.y2, w.restitution);
       }
 
-      // One-way gate at top of plunger lane
       const g = layout.oneWayGate;
       const velAlongPass = ball.vx * g.passNormalX + ball.vy * g.passNormalY;
       if (velAlongPass <= 0) {
         collideBallSegment(ball, g.x1, g.y1, g.x2, g.y2, 0.45);
       }
 
-      // Plunger spring resting platform in shooter lane
       if (ball.x > PLUNGER_WALL_X && ball.x < CABINET_INNER_RIGHT) {
         const springTopY = 660 + state.plungerCharge * 24;
         if (ball.y + BALL_RADIUS > springTopY && ball.vy > -10) {
@@ -282,12 +289,10 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
         }
       }
 
-      // Rubber posts
       for (const p of layout.posts) {
         collideBallCircle(ball, p.x, p.y, p.radius, p.restitution);
       }
 
-      // Pop bumpers (disabled if tilted)
       for (const b of layout.bumpers) {
         const kick = state.tilted ? 0 : b.kick;
         if (collideBallCircle(ball, b.x, b.y, b.radius, 0.72, kick)) {
@@ -298,12 +303,9 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
         }
       }
 
-      // Slingshot active faces
       for (const sling of layout.slingshots) {
         const cp = closestPointOnSegment(ball.x, ball.y, sling.ax, sling.ay, sling.bx, sling.by);
-        const dx = ball.x - cp.x;
-        const dy = ball.y - cp.y;
-        const dist = Math.hypot(dx, dy);
+        const dist = Math.hypot(ball.x - cp.x, ball.y - cp.y);
         if (dist < BALL_RADIUS + 2 && dist > 1e-6) {
           const kicked = collideBallSegment(
             ball,
@@ -321,7 +323,6 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
         }
       }
 
-      // A-R-C Drop Targets
       for (const dtgt of layout.dropTargets) {
         if (!dtgt.up) continue;
         if (collideBallSegment(ball, dtgt.x1, dtgt.y1, dtgt.x2, dtgt.y2, 0.72)) {
@@ -338,15 +339,13 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
         }
       }
 
-      // Flippers
       for (const f of layout.flippers) {
-        const hit = collideBallFlipper(ball, f);
+        const hit = resolveSweptFlipperImpact(ball, f);
         if (hit && f.angularVel !== 0 && !state.tilted) {
           events.push({ type: 'flipper_hit', x: ball.x, y: ball.y });
         }
       }
 
-      // Rollovers (S-U-N)
       for (const r of layout.rollovers) {
         const d = Math.hypot(ball.x - r.x, ball.y - r.y);
         if (d < r.radius) {
@@ -362,7 +361,6 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
         }
       }
 
-      // Spinner passage check
       const sp = layout.spinner;
       const inSpinX = ball.x > sp.x1 && ball.x < sp.x2;
       const nearSpinY = Math.abs(ball.y - sp.cy) < 10;
@@ -376,7 +374,6 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
         ball.insideSpinner = false;
       }
 
-      // Ramp entry check
       if (!state.tilted && ball.rampCooldown <= 0 && ball.vy < -180) {
         for (const ramp of layout.ramps) {
           const d = Math.hypot(ball.x - ramp.entryX, ball.y - ramp.entryY);
@@ -390,7 +387,6 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
         }
       }
 
-      // Celestial Vault capture check
       if (!state.tilted && ball.layer === 0 && layout.vault.cooldown <= 0) {
         const dVault = Math.hypot(ball.x - layout.vault.x, ball.y - layout.vault.y);
         if (dVault < layout.vault.radius && Math.hypot(ball.vx, ball.vy) < 920) {
@@ -401,7 +397,6 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
         }
       }
 
-      // Left Outlane Kickback check
       if (!state.tilted && state.kickbackLit && layout.kickback.cooldown <= 0 && ball.layer === 0) {
         const dKick = Math.hypot(ball.x - layout.kickback.x, ball.y - layout.kickback.y);
         if (dKick < layout.kickback.radius + BALL_RADIUS * 0.5 && ball.vy > 0) {
@@ -418,7 +413,13 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
     }
   }
 
-  // Ball-to-ball collisions during Multiball
+  // Record 3D trails once per frame for crisp high-speed ribbon VFX
+  for (const ball of balls) {
+    if (!ball.trail) ball.trail = [];
+    ball.trail.unshift({ x: ball.x, y: ball.y, z: ball.z ?? 0 });
+    if (ball.trail.length > 16) ball.trail.length = 16;
+  }
+
   if (balls.length > 1) {
     for (let i = 0; i < balls.length; i++) {
       const a = balls[i];
