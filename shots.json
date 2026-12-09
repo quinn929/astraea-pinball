@@ -1,0 +1,6 @@
+[
+  { "name": "1-cover.jpg", "query": "?shot=cover&seed=1" },
+  { "name": "2-flipper-shot.jpg", "query": "?shot=flipper&seed=1" },
+  { "name": "3-multiball.jpg", "query": "?shot=multiball&seed=1" },
+  { "name": "4-title-rules.jpg", "query": "?shot=title&seed=1" }
+]

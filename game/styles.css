@@ -1,0 +1,691 @@
+:root {
+  --bg-mahogany-dark: #22100a;
+  --bg-mahogany: #3d1e14;
+  --bg-mahogany-light: #5c2c1d;
+  --bg-midnight: #0b132b;
+  --bg-navy: #162447;
+  --brass-gold: #d4af37;
+  --brass-bright: #f3d06b;
+  --brass-dim: #7f6420;
+  --amber: #ff9f1c;
+  --dmd-orange: #ff6b1a;
+  --teal: #2ec4b6;
+  --ruby: #e71d36;
+  --ivory: #f6efe0;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #2a140d 0%, #120805 100%);
+  color: var(--ivory);
+  font-family: "Georgia", "Times New Roman", serif;
+}
+
+#cabinet {
+  width: 1280px;
+  height: 720px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 320px 640px 320px;
+  background: linear-gradient(180deg, #321810 0%, #1d0d08 100%);
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.9);
+  position: relative;
+}
+
+@media (max-width: 1279px), (max-height: 719px) {
+  #cabinet {
+    transform-origin: top left;
+  }
+}
+
+.cabinet-wing {
+  height: 720px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 210, 140, 0.02) 0px, rgba(255, 210, 140, 0.02) 2px, transparent 2px, transparent 9px),
+    linear-gradient(180deg, #3a1c13 0%, #24100a 50%, #1a0b07 100%);
+  border-left: 2px solid #6b3826;
+  border-right: 2px solid #6b3826;
+}
+
+.brass-plaque {
+  position: relative;
+  text-align: center;
+  padding: 10px 12px 9px;
+  border-radius: 6px;
+  background: linear-gradient(145deg, #271b0e 0%, #140d07 100%);
+  border: 2px solid var(--brass-gold);
+  box-shadow: inset 0 0 14px rgba(212, 175, 55, 0.25), 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+
+.plaque-screws {
+  display: flex;
+  justify-content: space-between;
+  position: absolute;
+  inset: 5px 7px auto 7px;
+  pointer-events: none;
+}
+
+.plaque-screws span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, var(--brass-bright), #6d5316);
+  border: 1px solid #2b1d07;
+}
+
+.plaque-sub {
+  font-family: "Trebuchet MS", "Arial", sans-serif;
+  font-size: 9px;
+  letter-spacing: 2.4px;
+  color: var(--brass-gold);
+}
+
+.plaque-title {
+  margin: 2px 0;
+  font-size: 27px;
+  letter-spacing: 4px;
+  color: var(--brass-bright);
+  text-shadow: 0 2px 6px rgba(255, 159, 28, 0.45);
+}
+
+.plaque-rule {
+  font-family: "Trebuchet MS", "Arial", sans-serif;
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--teal);
+}
+
+.panel-box {
+  background: linear-gradient(180deg, rgba(11, 19, 43, 0.92) 0%, rgba(16, 28, 56, 0.95) 100%);
+  border: 1.5px solid var(--brass-dim);
+  border-radius: 6px;
+  padding: 9px 10px;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.panel-heading {
+  font-family: "Trebuchet MS", "Arial", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  color: var(--brass-bright);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.35);
+  padding-bottom: 4px;
+  margin-bottom: 7px;
+}
+
+.lock-lamps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.lamp-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 4px;
+  border-radius: 4px;
+  background: rgba(8, 13, 28, 0.8);
+  border: 1px solid #30416b;
+}
+
+.lamp-orb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #4b3a1c, #1c160b);
+  border: 1.5px solid var(--brass-dim);
+  transition: all 0.15s ease;
+}
+
+.lamp-slot.lit .lamp-orb {
+  background: radial-gradient(circle at 35% 35%, #fff5c0, #ff9f1c 60%, #b55400);
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 12px rgba(255, 159, 28, 0.9), 0 0 4px #fff;
+}
+
+.lamp-slot.ready .lamp-orb {
+  background: radial-gradient(circle at 35% 35%, #b8fff8, #2ec4b6 65%, #0e6b62);
+  border-color: #9bf6ff;
+  box-shadow: 0 0 10px rgba(46, 196, 182, 0.85);
+}
+
+.lamp-label {
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #b7c3de;
+}
+
+.status-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.status-pill {
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+  padding: 4px 2px;
+  border-radius: 3px;
+  background: #0d162f;
+  border: 1px solid #2a395f;
+  color: #60729b;
+  letter-spacing: 0.7px;
+}
+
+.status-pill.on-amber {
+  background: rgba(255, 159, 28, 0.22);
+  border-color: var(--amber);
+  color: #ffd166;
+  box-shadow: 0 0 8px rgba(255, 159, 28, 0.45);
+}
+
+.status-pill.on-teal {
+  background: rgba(46, 196, 182, 0.22);
+  border-color: var(--teal);
+  color: #9bf6ff;
+  box-shadow: 0 0 8px rgba(46, 196, 182, 0.45);
+}
+
+.status-pill.on-ruby {
+  background: rgba(231, 29, 54, 0.28);
+  border-color: #ff4d6d;
+  color: #ffccd5;
+  box-shadow: 0 0 10px rgba(231, 29, 54, 0.65);
+}
+
+.mult-ladder {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.mult-step {
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  padding: 5px 0;
+  border-radius: 4px;
+  background: #0b1224;
+  border: 1px solid #2b3a63;
+  color: #566894;
+}
+
+.mult-step.active {
+  background: linear-gradient(180deg, #ff9f1c 0%, #c85a00 100%);
+  border-color: #ffe29a;
+  color: #1c0b00;
+  box-shadow: 0 0 10px rgba(255, 159, 28, 0.75);
+}
+
+.sub-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sub-metrics div {
+  background: rgba(7, 11, 26, 0.75);
+  border: 1px solid #263458;
+  border-radius: 4px;
+  padding: 4px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sub-metrics span {
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #8ea0c9;
+}
+
+.sub-metrics strong {
+  font-family: "Courier New", monospace;
+  font-size: 13px;
+  color: var(--brass-bright);
+}
+
+#mission-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--teal);
+  letter-spacing: 0.8px;
+  margin-bottom: 3px;
+}
+
+#mission-desc {
+  margin: 0 0 8px 0;
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #d0daf0;
+  min-height: 30px;
+}
+
+.target-indicators {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.mini-ind {
+  background: #091022;
+  border: 1px solid #2a3b64;
+  border-radius: 4px;
+  padding: 4px 6px;
+  text-align: center;
+}
+
+.mini-ind span {
+  display: block;
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 9px;
+  color: #8395be;
+}
+
+.mini-ind strong {
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  color: var(--amber);
+}
+
+.controls-box {
+  margin-top: auto;
+}
+
+.controls-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 11px;
+  color: #cdd8ee;
+}
+
+.controls-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.controls-list span {
+  margin-left: auto;
+  color: #aebcde;
+  font-size: 10.5px;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  background: #17120c;
+  border: 1px solid var(--brass-dim);
+  border-radius: 3px;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+}
+
+#playfield-stage {
+  position: relative;
+  width: 640px;
+  height: 720px;
+  background: #080d1d;
+  overflow: hidden;
+}
+
+#table-canvas {
+  display: block;
+  width: 640px;
+  height: 720px;
+  cursor: pointer;
+}
+
+/* Right Wing DMD & Telemetry */
+.dmd-housing {
+  background: linear-gradient(160deg, #1b1510 0%, #0d0907 100%);
+  border: 2px solid var(--brass-gold);
+  border-radius: 7px;
+  padding: 8px 10px;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.85), 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+
+.dmd-bezel-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: var(--brass-gold);
+  margin-bottom: 5px;
+}
+
+#dmd-ball-badge {
+  color: var(--amber);
+}
+
+#dmd-canvas {
+  display: block;
+  width: 100%;
+  height: 128px;
+  border-radius: 4px;
+  border: 1.5px solid #402612;
+  background: #0a0503;
+}
+
+.dmd-high-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  color: #b79c6d;
+}
+
+.dmd-high-row strong {
+  color: var(--amber);
+  font-size: 13px;
+}
+
+#scorelog-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#score-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+#score-log-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgba(7, 12, 27, 0.85);
+  border-left: 3px solid var(--amber);
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 11px;
+}
+
+#score-log-list li .log-tag {
+  color: #dbe4f7;
+  font-weight: 600;
+}
+
+#score-log-list li .log-pts {
+  font-family: "Courier New", monospace;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+
+#score-log-list li.tone-teal { border-left-color: var(--teal); }
+#score-log-list li.tone-ruby { border-left-color: var(--ruby); }
+#score-log-list li.tone-gold { border-left-color: var(--brass-bright); }
+
+.mech-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tilt-gauge-wrap, .plunger-ctrl-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #080e1f;
+  border: 1px solid #2b3b64;
+  border-radius: 5px;
+  padding: 6px 4px;
+}
+
+.plunger-ctrl-wrap {
+  cursor: ns-resize;
+}
+
+#tilt-canvas, #plunger-canvas {
+  display: block;
+}
+
+.tilt-ok, .plunger-label {
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-top: 3px;
+  color: var(--teal);
+}
+
+.tilt-ok.warn { color: var(--amber); }
+.tilt-ok.danger { color: #ff4d6d; }
+.plunger-label { color: var(--brass-bright); }
+
+/* Overlay Card for Title / Rules / High Score */
+#overlay-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 11, 26, 0.56);
+  backdrop-filter: blur(2px);
+  z-index: 20;
+  padding: 20px;
+}
+
+#overlay-card.overlay-hidden {
+  display: none;
+}
+
+.card-frame {
+  width: 560px;
+  background: linear-gradient(170deg, rgba(14, 24, 54, 0.95) 0%, rgba(22, 14, 12, 0.96) 100%);
+  border: 2.5px solid var(--brass-gold);
+  border-radius: 10px;
+  padding: 20px 24px 18px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85), inset 0 0 30px rgba(212, 175, 55, 0.16);
+  text-align: center;
+}
+
+.card-crest {
+  font-size: 13px;
+  letter-spacing: 6px;
+  color: var(--teal);
+  font-family: "Trebuchet MS", sans-serif;
+  font-weight: 700;
+}
+
+.card-frame h2 {
+  margin: 4px 0 6px;
+  font-size: 30px;
+  letter-spacing: 3px;
+  color: var(--brass-bright);
+  text-shadow: 0 2px 10px rgba(255, 159, 28, 0.4);
+}
+
+.card-tagline {
+  margin: 0 0 14px;
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 11.5px;
+  color: #cbd6ee;
+}
+
+.gameover-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.gameover-stats.hidden {
+  display: none;
+}
+
+.stat-item {
+  background: rgba(9, 15, 34, 0.85);
+  border: 1px solid var(--brass-dim);
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.stat-item span {
+  display: block;
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: #9cb0d9;
+}
+
+.stat-item strong {
+  font-family: "Courier New", monospace;
+  font-size: 22px;
+  color: var(--amber);
+}
+
+.card-columns {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 14px;
+  text-align: left;
+  margin-bottom: 16px;
+}
+
+.card-col {
+  background: rgba(8, 13, 30, 0.78);
+  border: 1px solid #2b3c67;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.card-col h3 {
+  margin: 0 0 8px;
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--brass-bright);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+  padding-bottom: 4px;
+}
+
+.card-col ul {
+  margin: 0;
+  padding-left: 14px;
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 11px;
+  line-height: 1.42;
+  color: #d6e0f5;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.card-col ul strong { color: var(--amber); }
+.card-col ul em { color: var(--teal); font-style: normal; font-weight: 700; }
+
+.score-board {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-family: "Courier New", monospace;
+  font-size: 11.5px;
+}
+
+.score-board li {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 6px;
+  border-radius: 3px;
+  background: rgba(20, 32, 66, 0.55);
+  color: #dde6fa;
+}
+
+.score-board li.top-rank {
+  color: var(--brass-bright);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+
+.card-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.brass-btn {
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  padding: 10px 26px;
+  border-radius: 5px;
+  border: 2px solid #ffe49c;
+  background: linear-gradient(180deg, #f3d06b 0%, #c68b17 100%);
+  color: #211103;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(255, 159, 28, 0.45);
+  transition: transform 0.1s ease, filter 0.1s ease;
+}
+
+.brass-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.brass-btn:active { transform: translateY(1px); }
+
+.brass-btn.secondary {
+  background: linear-gradient(180deg, #1b2a52 0%, #101933 100%);
+  border-color: var(--brass-dim);
+  color: var(--ivory);
+  box-shadow: none;
+}
+
+.card-footer-hint {
+  font-family: "Trebuchet MS", sans-serif;
+  font-size: 11px;
+  color: #9cb0d9;
+}
+
+#a11y-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

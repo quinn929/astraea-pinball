@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASTRAEA: Clockwork Pinball</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Astraea Clockwork Pinball Cabinet">
+    <!-- Left Wing: Mission Glass & Control Legend -->
+    <aside id="left-wing" class="cabinet-wing">
+      <div class="brass-plaque">
+        <div class="plaque-screws"><span></span><span></span></div>
+        <div class="plaque-sub">OBSERVATORY SERIES NO. IV</div>
+        <h1 class="plaque-title">ASTRAEA</h1>
+        <div class="plaque-rule">CLOCKWORK ORRERY</div>
+      </div>
+
+      <section class="panel-box" id="vault-panel">
+        <header class="panel-heading">CELESTIAL VAULT LOCK</header>
+        <div class="lock-lamps">
+          <div class="lamp-slot" id="lock-lamp-1"><span class="lamp-orb"></span><span class="lamp-label">LOCK 1</span></div>
+          <div class="lamp-slot" id="lock-lamp-2"><span class="lamp-orb"></span><span class="lamp-label">LOCK 2</span></div>
+          <div class="lamp-slot" id="lock-lamp-3"><span class="lamp-orb"></span><span class="lamp-label">LOCK 3</span></div>
+        </div>
+        <div class="status-pills">
+          <div class="status-pill" id="pill-kickback">KICKBACK</div>
+          <div class="status-pill" id="pill-ballsave">BALL SAVE</div>
+          <div class="status-pill" id="pill-multiball">MULTIBALL</div>
+        </div>
+      </section>
+
+      <section class="panel-box" id="multiplier-panel">
+        <header class="panel-heading">PLAYFIELD MULTIPLIER</header>
+        <div class="mult-ladder">
+          <div class="mult-step active" id="mult-1">1X</div>
+          <div class="mult-step" id="mult-2">2X</div>
+          <div class="mult-step" id="mult-4">4X</div>
+          <div class="mult-step" id="mult-6">6X</div>
+          <div class="mult-step" id="mult-8">8X</div>
+        </div>
+        <div class="sub-metrics">
+          <div><span>COMBO</span><strong id="hud-combo">0X</strong></div>
+          <div><span>BONUS</span><strong id="hud-bonus">1,000</strong></div>
+        </div>
+      </section>
+
+      <section class="panel-box" id="mission-panel">
+        <header class="panel-heading">ACTIVE DIRECTIVE</header>
+        <div id="mission-title">IGNITE THE A-R-C BANK</div>
+        <p id="mission-desc">Drop all 3 A-R-C targets to light Left Kickback &amp; unlock the Celestial Vault.</p>
+        <div class="target-indicators">
+          <div class="mini-ind" id="ind-arc"><span>A-R-C</span><strong id="ind-arc-val">0/3</strong></div>
+          <div class="mini-ind" id="ind-sun"><span>S-U-N</span><strong id="ind-sun-val">0/3</strong></div>
+          <div class="mini-ind" id="ind-ramps"><span>RAMPS</span><strong id="ind-ramps-val">0</strong></div>
+        </div>
+      </section>
+
+      <section class="panel-box controls-box">
+        <header class="panel-heading">MECHANICAL CONTROLS</header>
+        <ul class="controls-list">
+          <li><kbd>Z</kbd> / <kbd>&larr;</kbd> <span>Left Flipper &amp; Lane Shift</span></li>
+          <li><kbd>M</kbd> / <kbd>&rarr;</kbd> <span>Right &amp; Upper Flipper</span></li>
+          <li><kbd>SPACE</kbd> / <kbd>DRAG</kbd> <span>Pull &amp; Fire Plunger</span></li>
+          <li><kbd>W</kbd> / <kbd>SHIFT</kbd> <span>Nudge Cabinet (Careful!)</span></li>
+          <li><kbd>S</kbd> / <kbd>CLICK</kbd> <span>Sound Toggle / Flipper</span></li>
+        </ul>
+      </section>
+    </aside>
+
+    <!-- Center: 2.5D Pinball Playfield -->
+    <section id="playfield-stage">
+      <canvas id="table-canvas" width="640" height="720" aria-label="Astraea Clockwork Pinball Playfield"></canvas>
+
+      <!-- Title / Game Over Overlay -->
+      <div id="overlay-card" class="overlay-hidden" role="dialog" aria-modal="true">
+        <div class="card-frame">
+          <div class="card-crest">ASTRAEA</div>
+          <h2 id="overlay-heading">CLOCKWORK PINBALL</h2>
+          <p id="overlay-subtitle" class="card-tagline">Precision Brass Mechanics &bull; Elevated Starlight Ramps &bull; 3-Ball Eclipse Multiball</p>
+
+          <div id="overlay-gameover-stats" class="gameover-stats hidden">
+            <div class="stat-item"><span>FINAL SCORE</span><strong id="final-score-val">0</strong></div>
+            <div class="stat-item"><span>BEST COMBO</span><strong id="final-combo-val">0X</strong></div>
+          </div>
+
+          <div class="card-columns">
+            <div class="card-col">
+              <h3>TABLE RULES</h3>
+              <ul>
+                <li><strong>A-R-C Drop Targets:</strong> Clear all 3 to light <em>Kickback</em> &amp; open the <em>Vault Lock</em>.</li>
+                <li><strong>Eclipse Multiball:</strong> Lock 3 balls in the Vault for 3-ball chaos &amp; 3X Ramp Jackpots!</li>
+                <li><strong>S-U-N Rollovers:</strong> Shift lights with flippers to raise Multiplier up to <em>8X</em>.</li>
+                <li><strong>Orbital &amp; Eclipse Ramps:</strong> Chain aerial ramp shots for escalating Combo Jackpots.</li>
+              </ul>
+            </div>
+            <div class="card-col">
+              <h3>HALL OF ASTRONOMERS</h3>
+              <ol id="highscore-list" class="score-board"></ol>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <button id="btn-launch" class="brass-btn" type="button">LAUNCH BALL</button>
+            <button id="btn-sound" class="brass-btn secondary" type="button">AUDIO: ON</button>
+          </div>
+          <div class="card-footer-hint">Press <kbd>SPACE</kbd> or click <strong>LAUNCH BALL</strong> &bull; <kbd>Z</kbd>/<kbd>&larr;</kbd> &amp; <kbd>M</kbd>/<kbd>&rarr;</kbd> to Flip</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Wing: Amber DMD, Live Score Feed, Spring Plunger & Tilt Meter -->
+    <aside id="right-wing" class="cabinet-wing">
+      <section class="dmd-housing">
+        <div class="dmd-bezel-label">
+          <span>CHRONO-DOT MATRIX</span>
+          <span id="dmd-ball-badge">BALL 1 / 3</span>
+        </div>
+        <canvas id="dmd-canvas" width="284" height="128" aria-label="Amber Dot Matrix Display"></canvas>
+        <div class="dmd-high-row">
+          <span>HIGH SCORE</span>
+          <strong id="dmd-highscore">050,000</strong>
+        </div>
+      </section>
+
+      <section class="panel-box" id="scorelog-panel">
+        <header class="panel-heading">TELEMETRY SCORE LOG</header>
+        <ul id="score-log-list"></ul>
+      </section>
+
+      <section class="panel-box" id="mechanics-panel">
+        <header class="panel-heading">PLUNGER &amp; TILT PENDULUM</header>
+        <div class="mech-split">
+          <div class="tilt-gauge-wrap">
+            <canvas id="tilt-canvas" width="120" height="132" aria-label="Tilt Warning Gauge"></canvas>
+            <div id="tilt-status-label" class="tilt-ok">PLUMB LEVEL</div>
+          </div>
+          <div class="plunger-ctrl-wrap" id="plunger-interactive" title="Drag down or hold SPACE to charge plunger">
+            <canvas id="plunger-canvas" width="120" height="132" aria-label="Spring Plunger"></canvas>
+            <div id="plunger-power-label" class="plunger-label">PULL TO LAUNCH</div>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <p id="a11y-status" role="status" aria-live="polite"></p>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
