@@ -43,7 +43,7 @@ export function createVfxSystem({ scene, camera, overlayContainer }) {
   });
 
   // 3. Per-ball Motion Trail Ribbons (4 balls x 15 trail beads)
-  const trailGeo = new THREE.SphereGeometry(0.16, 10, 8);
+  const trailGeo = new THREE.SphereGeometry(0.2, 10, 8);
   const trailGroups = Array.from({ length: 4 }, () =>
     Array.from({ length: 14 }, (_, k) => {
       const t = 1 - k / 14;
@@ -128,10 +128,15 @@ export function createVfxSystem({ scene, camera, overlayContainer }) {
             toWorldY(sample.z ?? 0) + 0.22,
             toWorldZ(sample.y),
           );
-          const falloff = bead.t * Math.min(1, speed / 520);
-          bead.mesh.scale.setScalar(0.32 + bead.t * 0.78);
-          bead.mat.color.set(ball.layer === 1 ? '#2BF0DF' : state.multiballActive ? '#FF6D1A' : '#FFE082');
-          bead.mat.opacity = falloff * 0.45;
+          const falloff = bead.t * Math.min(1, speed / 480);
+          bead.mesh.scale.setScalar(0.38 + bead.t * 0.88);
+          const trailCol = ball.layer === 1
+            ? '#52FFF6'
+            : state.multiballActive
+              ? (bIdx % 2 === 0 ? '#FF4D29' : '#FFD147')
+              : '#FFE082';
+          bead.mat.color.set(trailCol);
+          bead.mat.opacity = falloff * (ball.layer === 1 || state.multiballActive ? 0.66 : 0.48);
         }
       }
 

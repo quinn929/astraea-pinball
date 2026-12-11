@@ -253,20 +253,22 @@ function applyDeterministicShot(mode) {
     layout.dropTargets[0].dropAnim = 1;
 
     const orbital = layout.ramps[0];
-    const dist = orbital.totalLength * 0.34;
+    const dist = orbital.totalLength * 0.66;
     const sample = sampleRampPoint3D(orbital, dist);
     const b = makeBall(sample.x, sample.y, sample.tx * orbital.speed, sample.ty * orbital.speed, sample.z);
     b.layer = 1;
     b.ramp = orbital;
     b.rampDist = dist;
-    seedTrail(b, 14, 0.008);
+    seedTrail(b, 14, 0.0115);
     balls = [b];
 
-    addShockwave(state, layout.bumpers[0].x, layout.bumpers[0].y, '#FF9E1B', 82, 4);
+    addShockwave(state, layout.bumpers[0].x, layout.bumpers[0].y, '#FF9E1B', 96, 4);
     state.shockwaves[0].life = 0.24;
-    spawnSparks(state, rng, layout.bumpers[0].x, layout.bumpers[0].y, '#FF9E1B', 26, 250, 18);
-    spawnSparks(state, rng, sample.x, sample.y, '#2BF0DF', 18, 190, sample.z + 10);
-    addPopup(state, 240, 146, '+24,000 ORBITAL RAMP 3X', '#2BF0DF', 68);
+    addShockwave(state, sample.x, sample.y, '#2BF0DF', 58, sample.z + 2);
+    state.shockwaves[1].life = 0.28;
+    spawnSparks(state, rng, layout.bumpers[0].x, layout.bumpers[0].y, '#FF9E1B', 30, 260, 18);
+    spawnSparks(state, rng, sample.x, sample.y, '#52FFF6', 28, 220, sample.z + 10);
+    addPopup(state, 166, 250, '+24,000 ORBITAL RAMP 3X', '#2BF0DF', 74);
     triggerDmdBanner(state, 'ORBITAL RAMP 3X!', 'VAULT LOCK LIT • +24,000', 5);
     pushScoreLog(state, 'ORBITAL RAMP 3X', 24000, 'teal');
     pushScoreLog(state, 'SOLAR PETAL LIT', 10000, 'gold');

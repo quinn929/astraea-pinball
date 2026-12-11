@@ -1,6 +1,19 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { PALETTE, TABLE_H, TABLE_W } from './config.js';
 
+function mkCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext('2d')];
+}
+
+function toTex(c) {
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function drawStarCompass(ctx, cx, cy, r) {
   ctx.save();
   ctx.translate(cx, cy);
@@ -256,58 +269,108 @@ export function buildPlayfieldTextures() {
   envTex.colorSpace = THREE.SRGBColorSpace;
   envTex.mapping = THREE.EquirectangularReflectionMapping;
 
-  // Illuminated Arcade Backglass Art (1024x512)
+  // Illuminated Arcade Backglass Art (1024x300 matches 13.1x3.85 3.4:1 plane aspect)
   const bgGlassCanvas = document.createElement('canvas');
   bgGlassCanvas.width = 1024;
-  bgGlassCanvas.height = 512;
+  bgGlassCanvas.height = 300;
   const gx = bgGlassCanvas.getContext('2d');
-  const gbg = gx.createRadialGradient(512, 260, 40, 512, 250, 520);
-  gbg.addColorStop(0, '#3C2368');
-  gbg.addColorStop(0.45, '#1B2D64');
-  gbg.addColorStop(1, '#0B1228');
+  const gbg = gx.createRadialGradient(512, 150, 24, 512, 150, 520);
+  gbg.addColorStop(0, '#462578');
+  gbg.addColorStop(0.45, '#1B2E68');
+  gbg.addColorStop(1, '#091024');
   gx.fillStyle = gbg;
-  gx.fillRect(0, 0, 1024, 512);
+  gx.fillRect(0, 0, 1024, 300);
 
-  // Brass astrolabe backglass arcs & luminous rays
+  // Center astrolabe rays & exact-aspect circular rings
   gx.save();
-  gx.translate(512, 268);
+  gx.translate(512, 150);
   for (let i = 0; i < 24; i++) {
     const a = (Math.PI * 2 * i) / 24;
-    gx.strokeStyle = i % 2 === 0 ? 'rgba(255, 210, 100, 0.20)' : 'rgba(43, 240, 223, 0.14)';
-    gx.lineWidth = 4;
+    gx.strokeStyle = i % 2 === 0 ? 'rgba(255, 210, 100, 0.22)' : 'rgba(43, 240, 223, 0.14)';
+    gx.lineWidth = 3;
     gx.beginPath();
     gx.moveTo(0, 0);
-    gx.lineTo(Math.cos(a) * 440, Math.sin(a) * 260);
+    gx.lineTo(Math.cos(a) * 460, Math.sin(a) * 145);
     gx.stroke();
   }
-  for (const rr of [210, 155, 96]) {
-    gx.strokeStyle = 'rgba(255, 224, 130, 0.55)';
-    gx.lineWidth = 4;
+  for (const rr of [126, 94, 58]) {
+    gx.strokeStyle = 'rgba(255, 224, 130, 0.56)';
+    gx.lineWidth = rr === 126 ? 3.5 : 2;
     gx.beginPath();
     gx.arc(0, 0, rr, 0, Math.PI * 2);
     gx.stroke();
   }
   gx.restore();
 
+  // Flanking Solar (left) & Lunar (right) medallions for crisp thumbnail balance
+  const drawMedallion = (mx, my, r, accent, isSun) => {
+    gx.save();
+    gx.translate(mx, my);
+    const mg = gx.createRadialGradient(0, 0, 8, 0, 0, r * 1.15);
+    mg.addColorStop(0, accent);
+    mg.addColorStop(0.55, 'rgba(217, 178, 67, 0.22)');
+    mg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    gx.fillStyle = mg;
+    gx.beginPath();
+    gx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+    gx.fill();
+    gx.strokeStyle = '#FFE082';
+    gx.lineWidth = 3;
+    gx.beginPath();
+    gx.arc(0, 0, r, 0, Math.PI * 2);
+    gx.stroke();
+    gx.beginPath();
+    gx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+    gx.stroke();
+    if (isSun) {
+      for (let i = 0; i < 12; i++) {
+        const a = (Math.PI * 2 * i) / 12;
+        gx.strokeStyle = '#FF9E1B';
+        gx.lineWidth = 4;
+        gx.beginPath();
+        gx.moveTo(Math.cos(a) * (r * 0.45), Math.sin(a) * (r * 0.45));
+        gx.lineTo(Math.cos(a) * (r * 0.88), Math.sin(a) * (r * 0.88));
+        gx.stroke();
+      }
+      gx.fillStyle = '#FFE082';
+      gx.beginPath();
+      gx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
+      gx.fill();
+    } else {
+      gx.fillStyle = '#2BF0DF';
+      gx.beginPath();
+      gx.arc(0, 0, r * 0.46, 0, Math.PI * 2);
+      gx.fill();
+      gx.fillStyle = '#142352';
+      gx.beginPath();
+      gx.arc(r * 0.22, -r * 0.08, r * 0.38, 0, Math.PI * 2);
+      gx.fill();
+    }
+    gx.restore();
+  };
+  drawMedallion(154, 150, 68, 'rgba(255, 158, 27, 0.55)', true);
+  drawMedallion(870, 150, 68, 'rgba(43, 240, 223, 0.50)', false);
+
+  // Upper-framed title & subtitle so 3D Orrery never occludes text
   gx.textAlign = 'center';
-  gx.fillStyle = '#FFE082';
+  gx.fillStyle = '#FFE694';
   gx.shadowColor = '#FF9E1B';
-  gx.shadowBlur = 24;
-  gx.font = '900 92px Georgia, serif';
-  gx.fillText('ASTRAEA', 512, 218);
+  gx.shadowBlur = 22;
+  gx.font = '900 88px Georgia, serif';
+  gx.fillText('ASTRAEA', 512, 118);
   gx.shadowColor = '#2BF0DF';
-  gx.shadowBlur = 16;
-  gx.fillStyle = '#2BF0DF';
-  gx.font = '800 30px system-ui, sans-serif';
-  gx.fillText('GRAND ORRERY CLOCKWORK PINBALL', 512, 286);
+  gx.shadowBlur = 14;
+  gx.fillStyle = '#38F6E8';
+  gx.font = '800 25px system-ui, sans-serif';
+  gx.fillText('GRAND ORRERY CLOCKWORK PINBALL', 512, 162);
   gx.shadowBlur = 0;
-  gx.fillStyle = '#FFE8B8';
-  gx.font = '700 20px ui-monospace, monospace';
-  gx.fillText('480HZ PHYSICS • CHRONO CAPTIVE BALL • 4-BALL GRAND ECLIPSE', 512, 344);
 
   gx.strokeStyle = '#D9B243';
-  gx.lineWidth = 10;
-  gx.strokeRect(12, 12, 1000, 488);
+  gx.lineWidth = 8;
+  gx.strokeRect(10, 10, 1004, 280);
+  gx.strokeStyle = 'rgba(255, 224, 130, 0.45)';
+  gx.lineWidth = 2;
+  gx.strokeRect(22, 22, 980, 256);
 
   const backglassTex = new THREE.CanvasTexture(bgGlassCanvas);
   backglassTex.colorSpace = THREE.SRGBColorSpace;
@@ -316,39 +379,27 @@ export function buildPlayfieldTextures() {
 }
 
 export function makeBadgeTexture(title, subtitle, accent = '#2BF0DF') {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 96;
-  const ctx = c.getContext('2d');
-
+  const [c, ctx] = mkCanvas(256, 96);
   ctx.fillStyle = '#0B1633';
   ctx.fillRect(0, 0, 256, 96);
   ctx.strokeStyle = accent;
   ctx.lineWidth = 5;
   ctx.strokeRect(4, 4, 248, 88);
-
   ctx.fillStyle = PALETTE.ivory;
   ctx.font = '800 26px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(title, 128, subtitle ? 36 : 48);
-
   if (subtitle) {
     ctx.fillStyle = accent;
     ctx.font = '700 16px system-ui, sans-serif';
     ctx.fillText(subtitle, 128, 66);
   }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return toTex(c);
 }
 
 export function makeRoundInsertTexture(label, accent = '#FF9E1B') {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d');
+  const [c, ctx] = mkCanvas(128, 128);
   ctx.fillStyle = '#09142B';
   ctx.fillRect(0, 0, 128, 128);
   const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 56);
@@ -359,72 +410,113 @@ export function makeRoundInsertTexture(label, accent = '#FF9E1B') {
   ctx.beginPath();
   ctx.arc(64, 64, 58, 0, Math.PI * 2);
   ctx.fill();
-
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '900 44px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, 64, 66);
+  return toTex(c);
+}
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+export function makeBumperCapTexture(label, accent = '#FF9E1B') {
+  const [c, ctx] = mkCanvas(256, 256);
+  ctx.fillStyle = '#09142B';
+  ctx.fillRect(0, 0, 256, 256);
+  const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 122);
+  g.addColorStop(0, '#FFF8DC');
+  g.addColorStop(0.38, accent);
+  g.addColorStop(0.84, '#13244D');
+  g.addColorStop(1, '#081022');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(128, 128, 122, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#FFE082';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(128, 128, 114, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 248, 220, 0.55)';
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 12; i++) {
+    const a = (Math.PI * 2 * i) / 12;
+    ctx.beginPath();
+    ctx.moveTo(128 + Math.cos(a) * 76, 128 + Math.sin(a) * 76);
+    ctx.lineTo(128 + Math.cos(a) * 106, 128 + Math.sin(a) * 106);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#071126';
+  ctx.beginPath();
+  ctx.arc(128, 128, 72, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.fillStyle = '#FFF9E6';
+  ctx.font = label.length > 4 ? '900 32px system-ui, sans-serif' : '900 44px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 128, 130);
+  return toTex(c);
 }
 
 export function makeSlingshotPlasticTexture(side = 'left') {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
+  const [c, ctx] = mkCanvas(256, 256);
+  const isLeft = side === 'left';
   const grad = ctx.createLinearGradient(0, 0, 256, 256);
-  grad.addColorStop(0, '#142958');
-  grad.addColorStop(1, '#261438');
+  grad.addColorStop(0, '#102554');
+  grad.addColorStop(0.55, '#2A184D');
+  grad.addColorStop(1, '#581434');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
-
+  ctx.strokeStyle = 'rgba(255, 224, 130, 0.28)';
+  ctx.lineWidth = 10;
+  for (let i = -256; i < 512; i += 34) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 256, 256);
+    ctx.stroke();
+  }
+  const cx = isLeft ? 92 : 164;
+  const cy = 152;
   ctx.strokeStyle = '#FFE082';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#2BF0DF';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#FF9E1B';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#FFF5D0';
   ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.arc(side === 'left' ? 76 : 180, 165, 58, 0, Math.PI * 2);
+  ctx.moveTo(isLeft ? 56 : 200, 62);
+  ctx.lineTo(isLeft ? 186 : 70, 178);
   ctx.stroke();
-
-  ctx.strokeStyle = '#2BF0DF';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(side === 'left' ? 76 : 180, 165, 36, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return toTex(c);
 }
 
 export function makeApronCardTexture(title, lines, accent = '#FF9E1B') {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 160;
-  const ctx = c.getContext('2d');
-
+  const [c, ctx] = mkCanvas(256, 160);
   ctx.fillStyle = '#F7EFE0';
   ctx.fillRect(0, 0, 256, 160);
   ctx.strokeStyle = '#26150A';
   ctx.lineWidth = 6;
   ctx.strokeRect(5, 5, 246, 150);
-
   ctx.fillStyle = accent;
   ctx.fillRect(12, 12, 232, 32);
   ctx.fillStyle = '#120A04';
   ctx.font = '900 18px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(title, 128, 34);
-
   ctx.fillStyle = '#1B2542';
   ctx.font = '700 13px system-ui, sans-serif';
-  lines.forEach((line, idx) => {
-    ctx.fillText(line, 128, 68 + idx * 24);
-  });
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  lines.forEach((line, idx) => ctx.fillText(line, 128, 68 + idx * 24));
+  return toTex(c);
 }

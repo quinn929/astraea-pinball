@@ -23,10 +23,8 @@ export function buildObservatoryBackbox({ scene, textures, brassMat, darkBrassMa
   const floorTex = new THREE.CanvasTexture(floorTexCanvas);
   floorTex.colorSpace = THREE.SRGBColorSpace;
 
-  const atelierFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(46, 46),
-    new THREE.MeshBasicMaterial({ map: floorTex }),
-  );
+  const floorMat = new THREE.MeshBasicMaterial({ map: floorTex, color: new THREE.Color('#ffffff') });
+  const atelierFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), floorMat);
   atelierFloor.rotation.x = -Math.PI / 2;
   atelierFloor.position.set(0, -1.6, 0);
   scene.add(atelierFloor);
@@ -85,7 +83,10 @@ export function buildObservatoryBackbox({ scene, textures, brassMat, darkBrassMa
   return {
     sync({ state, time }) {
       const chase = Math.floor(time * (state.multiballActive ? 10 : 4.5));
-      backglassMat.emissiveIntensity = state.multiballActive ? 1.25 : 0.92;
+      const fever = state.multiballActive || state.wizardModeActive;
+      backglassMat.emissiveIntensity = fever ? 1.32 : 0.96;
+      backglassMat.emissive.set(fever ? '#ff9eb8' : '#ffffff');
+      floorMat.color.set(fever ? '#ff5c93' : '#ffffff');
       for (const b of bulbs) {
         const lit = (b.idx + chase) % 3 === 0;
         b.mat.color.set(

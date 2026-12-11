@@ -119,61 +119,14 @@ export function createTableGeometry() {
     );
   }
 
+  const mkFlipper = (id, side, px, py, length, baseR, tipR, restAngle, activeAngle, upSpeed, downSpeed) => ({
+    id, side, px, py, length, baseR, tipR, restAngle, activeAngle, upSpeed, downSpeed,
+    angle: restAngle, prevAngle: restAngle, angularVel: 0, pressed: false, cradleBoost: 0,
+  });
   const flippers = [
-    {
-      id: 'left-main',
-      side: 'left',
-      px: 204,
-      py: 628,
-      length: 84,
-      baseR: 12,
-      tipR: 6.8,
-      restAngle: 0.46,
-      activeAngle: -0.54,
-      upSpeed: 22,
-      downSpeed: 13.5,
-      angle: 0.46,
-      prevAngle: 0.46,
-      angularVel: 0,
-      pressed: false,
-      cradleBoost: 0,
-    },
-    {
-      id: 'right-main',
-      side: 'right',
-      px: 396,
-      py: 628,
-      length: 84,
-      baseR: 12,
-      tipR: 6.8,
-      restAngle: Math.PI - 0.46,
-      activeAngle: Math.PI + 0.54,
-      upSpeed: 22,
-      downSpeed: 13.5,
-      angle: Math.PI - 0.46,
-      prevAngle: Math.PI - 0.46,
-      angularVel: 0,
-      pressed: false,
-      cradleBoost: 0,
-    },
-    {
-      id: 'right-upper',
-      side: 'right',
-      px: 540,
-      py: 344,
-      length: 56,
-      baseR: 9.5,
-      tipR: 5.5,
-      restAngle: Math.PI - 0.55,
-      activeAngle: Math.PI + 0.50,
-      upSpeed: 24,
-      downSpeed: 14.5,
-      angle: Math.PI - 0.55,
-      prevAngle: Math.PI - 0.55,
-      angularVel: 0,
-      pressed: false,
-      cradleBoost: 0,
-    },
+    mkFlipper('left-main', 'left', 204, 628, 84, 12, 6.8, 0.46, -0.54, 22, 13.5),
+    mkFlipper('right-main', 'right', 396, 628, 84, 12, 6.8, Math.PI - 0.46, Math.PI + 0.54, 22, 13.5),
+    mkFlipper('right-upper', 'right', 540, 344, 56, 9.5, 5.5, Math.PI - 0.55, Math.PI + 0.50, 24, 14.5),
   ];
 
   const bumpers = [
