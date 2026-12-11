@@ -255,6 +255,45 @@ export function processEvents({ events, state, layout, balls, rng, audio, onSpaw
         }
         break;
       }
+      case 'standup_target': {
+        audio.playDropTarget();
+        state.bonusBase += 600;
+        const pts = awardPoints(state, SCORES.STANDUP_TARGET);
+        spawnSparks(state, rng, ev.x, ev.y, '#FF9E1B', 14, 210, 14);
+        addShockwave(state, ev.x, ev.y, '#FF9E1B', 48, 4);
+        pushScoreLog(state, `STANDUP ${ev.label}`, pts, 'amber');
+
+        if (layout.standupTargets.every((t) => t.lit)) {
+          const clearPts = awardPoints(state, SCORES.STANDUP_BANK_CLEAR);
+          state.ballSaveTimer = Math.max(state.ballSaveTimer, 10.0);
+          const ladder = [1, 2, 4, 6, 8];
+          const curIdx = ladder.indexOf(state.multiplier);
+          state.multiplier = ladder[Math.min(ladder.length - 1, Math.max(0, curIdx) + 1)];
+          for (const t of layout.standupTargets) t.lit = false;
+          addPopup(state, 456, 412, `O-R-B +${clearPts.toLocaleString()}`, '#FF9E1B', 32);
+          addShockwave(state, 508, 430, '#FFE082', 90, 5);
+          triggerDmdBanner(state, 'O-R-B STANDUPS!', `BALL SAVE + ${state.multiplier}X`, 2.4);
+          pushScoreLog(state, 'O-R-B COMPLETE', clearPts, 'gold');
+        }
+        break;
+      }
+      case 'captive_hit': {
+        audio.playFlipperHit();
+        spawnSparks(state, rng, ev.x, ev.y, '#FFE082', 12, 180, 14);
+        break;
+      }
+      case 'captive_bell': {
+        audio.playJackpot();
+        state.bonusBase += 2500;
+        const pts = awardPoints(state, SCORES.CAPTIVE_BELL);
+        spawnSparks(state, rng, ev.x, ev.y, '#FFE082', 24, 250, 18);
+        addShockwave(state, ev.x, ev.y, '#FFE082', 90, 5);
+        addPopup(state, ev.x - 16, ev.y - 28, `CHRONO BELL +${pts.toLocaleString()}`, '#FFE082', 36);
+        triggerDmdBanner(state, 'CHRONO BELL RUNG!', `+${pts.toLocaleString()} LOCK CHARGED`, 2.2);
+        pushScoreLog(state, 'CHRONO BELL', pts, 'gold');
+        state.lockLit = true;
+        break;
+      }
       case 'rollover': {
         audio.playRollover();
         const lane = layout.rollovers.find((r) => r.id === ev.id);

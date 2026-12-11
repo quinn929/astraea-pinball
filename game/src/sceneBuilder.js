@@ -12,7 +12,13 @@ import {
   toWorldY,
   toWorldZ,
 } from './config.js';
-import { makeBadgeTexture } from './playfieldArt.js';
+import {
+  makeApronCardTexture,
+  makeBadgeTexture,
+  makeRoundInsertTexture,
+  makeSlingshotPlasticTexture,
+} from './playfieldArt.js';
+import { buildObservatoryBackbox } from './backboxShowcase.js';
 
 function createRampRibbonGeometry(curve, width, segments = 48) {
   const positions = [];
@@ -175,14 +181,14 @@ function makeGearMesh(outerR, innerR, teeth, thickness, mat) {
  */
 export function buildPinballScene({ scene, layout, textures }) {
   scene.environment = textures.envTex;
-  scene.background = new THREE.Color('#040711');
-  scene.fog = new THREE.FogExp2('#040711', 0.018);
+  scene.background = new THREE.Color('#090E1E');
+  scene.fog = new THREE.FogExp2('#090E1E', 0.011);
 
-  // Studio + dramatic overhead lighting
-  const hemiLight = new THREE.HemisphereLight('#7db8ff', '#2b160a', 1.15);
+  // Studio + dramatic overhead observatory lighting
+  const hemiLight = new THREE.HemisphereLight('#9ed0ff', '#3a1d0e', 1.45);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight('#fff2d6', 2.4);
+  const keyLight = new THREE.DirectionalLight('#fff5de', 2.85);
   keyLight.position.set(-4.5, 16, 6);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
@@ -195,12 +201,12 @@ export function buildPinballScene({ scene, layout, textures }) {
   keyLight.shadow.bias = -0.0008;
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight('#3be8ff', 1.25);
+  const rimLight = new THREE.DirectionalLight('#4cf2ff', 1.55);
   rimLight.position.set(7, 9, -8);
   scene.add(rimLight);
 
-  const warmBounce = new THREE.PointLight('#ff9e1b', 1.6, 18);
-  warmBounce.position.set(0, 4.5, 2.5);
+  const warmBounce = new THREE.PointLight('#ffaa2b', 2.0, 20);
+  warmBounce.position.set(0, 4.8, 2.5);
   scene.add(warmBounce);
 
   // Shared PBR Materials
@@ -312,6 +318,71 @@ export function buildPinballScene({ scene, layout, textures }) {
   backHeaderBar.position.set(0, 0.55, -cabH * 0.5 - 0.24);
   scene.add(backHeaderBar);
 
+  // Illuminated 3D Observatory Backbox & Marquee
+  const backbox = buildObservatoryBackbox({
+    scene,
+    textures,
+    brassMat,
+    darkBrassMat,
+    walnutMat,
+    chromeMat,
+  });
+
+  // Sculpted Lower Drain Apron Plates with Classic Ivory Instruction Cards
+  const leftCardTex = makeApronCardTexture('ECLIPSE MULTIBALL', [
+    'CLEAR A-R-C TO LIGHT LOCK',
+    'LOCK 3 IN VAULT FOR 3-BALL',
+    'HIT 4 PETALS: 8X WIZARD',
+  ], '#FF9E1B');
+  const rightCardTex = makeApronCardTexture('OBSERVATORY IV', [
+    'RING BELL FOR LOCK CHARGE',
+    'COMPLETE O-R-B FOR SAVER',
+    'CHAIN RAMPS FOR JACKPOTS',
+  ], '#2BF0DF');
+
+  const apronCardLeft = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.15, 0.98),
+    new THREE.MeshStandardMaterial({ map: leftCardTex, roughness: 0.28 }),
+  );
+  apronCardLeft.rotation.x = -Math.PI / 2;
+  apronCardLeft.rotation.z = -0.43;
+  apronCardLeft.position.set(-4.35, 0.08, 6.45);
+  scene.add(apronCardLeft);
+
+  const apronCardRight = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.15, 0.98),
+    new THREE.MeshStandardMaterial({ map: rightCardTex, roughness: 0.28 }),
+  );
+  apronCardRight.rotation.x = -Math.PI / 2;
+  apronCardRight.rotation.z = 0.43;
+  apronCardRight.position.set(3.25, 0.08, 6.45);
+  scene.add(apronCardRight);
+
+  // Backlit Circular Playfield Multiplier Inserts (2X, 4X, 6X, 8X)
+  const multValues = [2, 4, 6, 8];
+  const multInserts = multValues.map((val, idx) => {
+    const mx = 228 + idx * 48;
+    const my = 528 - (idx === 1 || idx === 2 ? 12 : 0);
+    const tex = makeRoundInsertTexture(`${val}X`, '#FF9E1B');
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: new THREE.Color('#FFFFFF'),
+      emissiveMap: tex,
+      emissiveIntensity: 0.25,
+      roughness: 0.16,
+    });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), mat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(toWorldX(mx), 0.018, toWorldZ(my));
+    scene.add(disc);
+
+    const bezel = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.38, 24), brassMat);
+    bezel.rotation.x = -Math.PI / 2;
+    bezel.position.set(toWorldX(mx), 0.02, toWorldZ(my));
+    scene.add(bezel);
+    return { val, mat };
+  });
+
   // Brass top trim along Lockdown & Header
   const lockAccent = new THREE.Mesh(new THREE.BoxGeometry(cabW + 0.88, 0.06, 0.12), brassMat);
   lockAccent.position.set(0, 0.56, cabH * 0.5 + 0.24);
@@ -419,15 +490,16 @@ export function buildPinballScene({ scene, layout, textures }) {
 
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.36, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02 });
     geo.rotateX(-Math.PI / 2);
+    const plasticTex = makeSlingshotPlasticTexture(s.id.startsWith('left') ? 'left' : 'right');
     const mat = new THREE.MeshStandardMaterial({
-      color: '#1b2d56',
+      map: plasticTex,
       emissive: new THREE.Color('#ff9e1b'),
-      emissiveIntensity: 0.15,
-      roughness: 0.28,
-      metalness: 0.3,
+      emissiveIntensity: 0.22,
+      roughness: 0.22,
+      metalness: 0.25,
     });
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = 0.02;
+    mesh.position.y = 0.04;
     mesh.castShadow = true;
     scene.add(mesh);
 
@@ -450,6 +522,9 @@ export function buildPinballScene({ scene, layout, textures }) {
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.44, 14), brassMat);
       cap.position.set(toWorldX(px), 0.22, toWorldZ(py));
       scene.add(cap);
+      const acorn = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), chromeMat);
+      acorn.position.set(toWorldX(px), 0.46, toWorldZ(py));
+      scene.add(acorn);
     }
 
     slingMeshes.push({ data: s, mat, kickerMat, basePos: kicker.position.clone() });
@@ -495,25 +570,93 @@ export function buildPinballScene({ scene, layout, textures }) {
     cap.position.y = 0.56;
     bGroup.add(cap);
 
+    const starburstRing = new THREE.Mesh(
+      new THREE.RingGeometry(r * 1.15, r * 1.56, 16),
+      new THREE.MeshBasicMaterial({ color: b.color, transparent: true, opacity: 0.42 }),
+    );
+    starburstRing.rotation.x = -Math.PI / 2;
+    starburstRing.position.y = 0.015;
+    bGroup.add(starburstRing);
+
     const haloMat = new THREE.MeshBasicMaterial({
       color: b.color,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.38,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const haloRing = new THREE.Mesh(new THREE.RingGeometry(r * 1.1, r * 1.48, 32), haloMat);
+    const haloRing = new THREE.Mesh(new THREE.RingGeometry(r * 1.1, r * 1.54, 32), haloMat);
     haloRing.rotation.x = -Math.PI / 2;
     haloRing.position.y = 0.025;
     bGroup.add(haloRing);
 
-    const light = new THREE.PointLight(b.color, 1.4, 5.2);
+    const light = new THREE.PointLight(b.color, 1.8, 5.8);
     light.position.set(0, 0.85, 0);
     bGroup.add(light);
 
     scene.add(bGroup);
     bumperMeshes.push({ data: b, group: bGroup, jewelMat, haloMat, haloRing, light });
   }
+
+  // O-R-B Mid-Right Brass Standup Targets
+  const standupMeshes = [];
+  for (const st of layout.standupTargets) {
+    const dx = st.x2 - st.x1;
+    const dz = st.y2 - st.y1;
+    const len = Math.hypot(dx, dz) * WORLD_SCALE;
+    const tex = makeBadgeTexture(st.label, '', '#FF9E1B');
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: new THREE.Color('#FF9E1B'),
+      emissiveIntensity: 0.35,
+      roughness: 0.22,
+    });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, 0.42, 0.14), mat);
+    mesh.position.set(toWorldX((st.x1 + st.x2) * 0.5), 0.22, toWorldZ((st.y1 + st.y2) * 0.5));
+    mesh.rotation.y = -Math.atan2(dz, dx);
+    mesh.castShadow = true;
+    scene.add(mesh);
+    standupMeshes.push({ data: st, mesh, mat });
+  }
+
+  // Physical Captive Brass Ball + Dual Guide Rails + Starlight Bell Target
+  const cap = layout.captiveBall;
+  const trackDx = cap.endX - cap.startX;
+  const trackDz = cap.endY - cap.startY;
+  const trackLen = Math.hypot(trackDx, trackDz) * WORLD_SCALE;
+  const trackAng = -Math.atan2(trackDz, trackDx);
+  const trackGroup = new THREE.Group();
+  trackGroup.position.set(
+    toWorldX((cap.startX + cap.endX) * 0.5),
+    0.18,
+    toWorldZ((cap.startY + cap.endY) * 0.5),
+  );
+  trackGroup.rotation.y = trackAng;
+  for (const offsetZ of [-0.26, 0.26]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(trackLen + 0.32, 0.12, 0.05), chromeMat);
+    rail.position.z = offsetZ;
+    trackGroup.add(rail);
+  }
+  scene.add(trackGroup);
+
+  const bellMat = new THREE.MeshStandardMaterial({
+    color: '#ffe082',
+    emissive: new THREE.Color('#ff9e1b'),
+    emissiveIntensity: 0.65,
+    metalness: 0.9,
+    roughness: 0.15,
+  });
+  const bellDome = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.38, 20), bellMat);
+  bellDome.position.set(toWorldX(cap.endX), 0.2, toWorldZ(cap.endY));
+  scene.add(bellDome);
+
+  const captiveSphere = new THREE.Mesh(
+    new THREE.SphereGeometry(cap.radius * WORLD_SCALE * 1.1, 24, 18),
+    brassMat,
+  );
+  captiveSphere.castShadow = true;
+  captiveSphere.position.set(toWorldX(cap.startX), cap.radius * WORLD_SCALE, toWorldZ(cap.startY));
+  scene.add(captiveSphere);
 
   // A-R-C Drop Targets (physically slide down on hit)
   const dropTargetMeshes = [];
@@ -787,25 +930,42 @@ export function buildPinballScene({ scene, layout, textures }) {
 
   // Eclipse Lighting controller state
   let eclipseBlend = 0;
-  const normalBg = new THREE.Color('#040711');
-  const eclipseBg = new THREE.Color('#1d0724');
-  const rimNormal = new THREE.Color('#3be8ff');
+  const normalBg = new THREE.Color('#090E1E');
+  const eclipseBg = new THREE.Color('#23092C');
+  const rimNormal = new THREE.Color('#4cf2ff');
   const rimEclipse = new THREE.Color('#ff3e9d');
 
   return {
     sync({ layout: curLayout, balls, state, time, dt }) {
-      // Shift lighting drama seamlessly during Multiball / Wizard Mode
       const targetEclipse = state.multiballActive || state.wizardModeActive ? 1 : 0;
       eclipseBlend = dt <= 0 ? targetEclipse : eclipseBlend + (targetEclipse - eclipseBlend) * Math.min(1, dt * 4);
       scene.background.lerpColors(normalBg, eclipseBg, eclipseBlend);
       scene.fog.color.copy(scene.background);
-      hemiLight.intensity = 1.15 - eclipseBlend * 0.45;
-      keyLight.intensity = 2.4 - eclipseBlend * 0.75;
+      hemiLight.intensity = 1.45 - eclipseBlend * 0.45;
+      keyLight.intensity = 2.85 - eclipseBlend * 0.7;
       rimLight.color.lerpColors(rimNormal, rimEclipse, eclipseBlend);
-      rimLight.intensity = 1.25 + eclipseBlend * 1.4;
-      warmBounce.color.setHex(eclipseBlend > 0.5 ? 0xff2a4b : 0xff9e1b);
-      warmBounce.intensity = 1.6 + eclipseBlend * 1.8;
-      deckMat.emissiveIntensity = 0.85 + eclipseBlend * 0.7;
+      rimLight.intensity = 1.55 + eclipseBlend * 1.6;
+      warmBounce.color.setHex(eclipseBlend > 0.5 ? 0xff2a4b : 0xffaa2b);
+      warmBounce.intensity = 2.0 + eclipseBlend * 1.9;
+      deckMat.emissiveIntensity = 0.9 + eclipseBlend * 0.75;
+
+      backbox.sync({ state, time });
+
+      // Multiplier Deck Inserts
+      for (const mi of multInserts) {
+        mi.mat.emissiveIntensity = state.multiplier >= mi.val ? 1.55 : 0.22;
+      }
+
+      // Standup Targets & Captive Brass Ball
+      for (const sm of standupMeshes) {
+        const litBoost = sm.data.lit ? 1.35 : 0.35;
+        sm.mat.emissiveIntensity = litBoost + (sm.data.hitFlash ?? 0) * 2.0;
+      }
+      const cState = curLayout.captiveBall;
+      const cx = cState.startX + (cState.endX - cState.startX) * cState.progress;
+      const cy = cState.startY + (cState.endY - cState.startY) * cState.progress;
+      captiveSphere.position.set(toWorldX(cx), cState.radius * WORLD_SCALE, toWorldZ(cy));
+      bellMat.emissiveIntensity = 0.65 + (cState.bellPulse ?? 0) * 2.5;
 
       // Sync Flippers + Motion Trail Fan
       for (const fm of flipperMeshes) {

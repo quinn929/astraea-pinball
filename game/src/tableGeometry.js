@@ -201,6 +201,25 @@ export function createTableGeometry() {
     { id: 'C', label: 'C', x1: 84, y1: 370, x2: 99, y2: 397, up: true, hitFlash: 0, dropAnim: 0 },
   ];
 
+  // O-R-B Mid-Right Brass Standup Targets
+  const standupTargets = [
+    { id: 'O', label: 'O', x1: 522, y1: 390, x2: 515, y2: 412, lit: false, hitFlash: 0 },
+    { id: 'R2', label: 'R', x1: 512, y1: 418, x2: 505, y2: 440, lit: false, hitFlash: 0 },
+    { id: 'B', label: 'B', x1: 502, y1: 446, x2: 495, y2: 468, lit: false, hitFlash: 0 },
+  ];
+
+  // Physical Captive Brass Ball & Starlight Bell Track
+  const captiveBall = {
+    startX: 395,
+    startY: 344,
+    endX: 425,
+    endY: 298,
+    progress: 0.0, // 0 = rest cradle, 1 = bell strike
+    vel: 0,
+    radius: 11.5,
+    bellPulse: 0,
+  };
+
   const rollovers = [
     { id: 'S', label: 'S', x: 252, y: 98, radius: 15, lit: true, pulse: 0 },
     { id: 'U', label: 'U', x: 300, y: 98, radius: 15, lit: false, pulse: 0 },
@@ -315,6 +334,8 @@ export function createTableGeometry() {
     bumpers,
     posts,
     dropTargets,
+    standupTargets,
+    captiveBall,
     rollovers,
     spinner,
     vault,

@@ -20,28 +20,30 @@ export function createCameraRig(camera) {
     setShotCamera(mode) {
       if (mode === 'cover') {
         rig.overridePose = {
-          pos: { x: -0.25, y: 13.5, z: 12.1 },
-          target: { x: -0.05, y: 0.2, z: -0.05 },
-          fov: 42,
+          pos: { x: -0.05, y: 13.7, z: 14.3 },
+          target: { x: 0.0, y: 1.0, z: -0.8 },
+          fov: 43,
         };
       } else if (mode === 'flipper') {
+        // Dramatic low flipper-level perspective looking up the playfield
         rig.overridePose = {
-          pos: { x: -0.38, y: 11.4, z: 11.6 },
-          target: { x: -0.18, y: 0.1, z: 1.05 },
-          fov: 40,
+          pos: { x: -1.3, y: 6.75, z: 11.45 },
+          target: { x: 0.1, y: 0.68, z: -0.8 },
+          fov: 43,
         };
       } else if (mode === 'multiball') {
+        // Right-shoulder elevated action angle for 4-ball Grand Eclipse Wizard Mode
         rig.overridePose = {
-          pos: { x: 0.35, y: 13.3, z: 12.1 },
-          target: { x: 0.0, y: 0.25, z: 0.05 },
-          fov: 42,
+          pos: { x: 2.35, y: 13.6, z: 12.9 },
+          target: { x: -0.1, y: 0.85, z: -0.5 },
+          fov: 43,
         };
       } else if (mode === 'title') {
-        // Oblique 3/4 showcase angle shifted cleanly right of the floating title plaque
+        // Wide 3/4 showcase displaying full illuminated cabinet + backbox crown
         rig.overridePose = {
-          pos: { x: -5.4, y: 11.0, z: 13.1 },
-          target: { x: -1.35, y: 0.45, z: -0.35 },
-          fov: 42,
+          pos: { x: -6.2, y: 10.6, z: 14.7 },
+          target: { x: -1.05, y: 1.15, z: -0.9 },
+          fov: 43,
         };
       } else {
         rig.overridePose = null;
@@ -49,18 +51,18 @@ export function createCameraRig(camera) {
     },
 
     update(dt, balls, state, rng) {
-      let desiredPos = { x: 0, y: 13.5, z: 12.1 };
-      let desiredTarget = { x: 0, y: 0.2, z: -0.05 };
-      let desiredFov = 42;
+      let desiredPos = { x: 0, y: 13.7, z: 14.3 };
+      let desiredTarget = { x: 0, y: 1.0, z: -0.8 };
+      let desiredFov = 43;
 
       if (rig.overridePose) {
         desiredPos = rig.overridePose.pos;
         desiredTarget = rig.overridePose.target;
         desiredFov = rig.overridePose.fov;
       } else if (state?.phase === 'title') {
-        desiredPos = { x: -5.2, y: 11.0, z: 13.1 };
-        desiredTarget = { x: -1.3, y: 0.45, z: -0.35 };
-        desiredFov = 42;
+        desiredPos = { x: -6.0, y: 10.6, z: 14.7 };
+        desiredTarget = { x: -1.05, y: 1.15, z: -0.9 };
+        desiredFov = 43;
       } else if (rig.preset === 'overhead') {
         desiredPos = { x: 0, y: 17.5, z: 4.5 };
         desiredTarget = { x: 0, y: 0, z: 0.0 };
@@ -69,8 +71,8 @@ export function createCameraRig(camera) {
         const focus = balls[0];
         const bx = toWorldX(focus.x);
         const bz = toWorldZ(focus.y);
-        desiredPos = { x: bx * 0.22, y: 12.6, z: 11.6 + bz * 0.12 };
-        desiredTarget = { x: bx * 0.14, y: 0.18, z: 0.05 + bz * 0.18 };
+        desiredPos = { x: bx * 0.22, y: 12.2, z: 12.1 + bz * 0.12 };
+        desiredTarget = { x: bx * 0.14, y: 0.45, z: -0.25 + bz * 0.18 };
         desiredFov = 41;
       }
 

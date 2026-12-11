@@ -192,8 +192,28 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
     const targetAnim = t.up ? 0 : 1;
     t.dropAnim += (targetAnim - (t.dropAnim ?? 0)) * Math.min(1, dt * 16);
   }
+  for (const st of layout.standupTargets) {
+    st.hitFlash = Math.max(0, st.hitFlash - dt * 4);
+  }
+  layout.captiveBall.bellPulse = Math.max(0, layout.captiveBall.bellPulse - dt * 3.5);
   layout.vault.pulse = Math.max(0, layout.vault.pulse - dt * 2.5);
   layout.kickback.pulse = Math.max(0, layout.kickback.pulse - dt * 3.0);
+
+  // Captive Brass Ball slide & return gravity physics along angled cage track
+  const cap = layout.captiveBall;
+  cap.vel -= 4.2 * dt; // Gravity pulls captive ball back down toward rest cradle
+  cap.progress += cap.vel * dt;
+  if (cap.progress >= 1.0) {
+    cap.progress = 1.0;
+    if (cap.vel > 0.35 && !state.tilted) {
+      cap.bellPulse = 1.0;
+      events.push({ type: 'captive_bell', x: cap.endX, y: cap.endY });
+    }
+    cap.vel = -Math.abs(cap.vel) * 0.45;
+  } else if (cap.progress <= 0) {
+    cap.progress = 0;
+    if (cap.vel < 0) cap.vel = 0;
+  }
 
   if (Math.abs(layout.spinner.spinVel) > 0.2) {
     const prevRot = Math.floor(layout.spinner.phase / Math.PI);
@@ -337,6 +357,38 @@ export function stepPhysics({ balls, layout, state, input, dt, rng, events }) {
             });
           }
         }
+      }
+
+      for (const stgt of layout.standupTargets) {
+        if (collideBallSegment(ball, stgt.x1, stgt.y1, stgt.x2, stgt.y2, 0.78, 220)) {
+          if (!state.tilted && stgt.hitFlash < 0.7) {
+            stgt.hitFlash = 1;
+            stgt.lit = true;
+            events.push({
+              type: 'standup_target',
+              targetId: stgt.id,
+              label: stgt.label,
+              x: (stgt.x1 + stgt.x2) / 2,
+              y: (stgt.y1 + stgt.y2) / 2,
+            });
+          }
+        }
+      }
+
+      // Captive Brass Ball collision
+      const cx = cap.startX + (cap.endX - cap.startX) * cap.progress;
+      const cy = cap.startY + (cap.endY - cap.startY) * cap.progress;
+      if (collideBallCircle(ball, cx, cy, cap.radius, 0.74)) {
+        const dx = cap.endX - cap.startX;
+        const dy = cap.endY - cap.startY;
+        const trackLen = Math.hypot(dx, dy);
+        const impact = Math.max(2.2, Math.hypot(ball.vx, ball.vy) * 0.0068);
+        if (!state.tilted) {
+          cap.vel = Math.max(cap.vel, impact);
+          events.push({ type: 'captive_hit', x: cx, y: cy });
+        }
+        ball.vx -= (dx / trackLen) * 140;
+        ball.vy -= (dy / trackLen) * 140;
       }
 
       for (const f of layout.flippers) {

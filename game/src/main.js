@@ -142,6 +142,13 @@ function resetPlayfieldForNewGame() {
     t.up = true;
     t.dropAnim = 0;
   }
+  for (const st of layout.standupTargets) {
+    st.lit = false;
+    st.hitFlash = 0;
+  }
+  layout.captiveBall.progress = 0;
+  layout.captiveBall.vel = 0;
+  layout.captiveBall.bellPulse = 0;
   layout.rollovers[0].lit = true;
   layout.rollovers[1].lit = false;
   layout.rollovers[2].lit = false;
@@ -269,16 +276,16 @@ function applyDeterministicShot(mode) {
   }
 
   if (mode === 'flipper') {
-    state.score = 68400;
+    state.score = 84200;
     state.ballNumber = 2;
-    state.multiplier = 2;
+    state.multiplier = 4;
     state.comboCount = 2;
-    state.rampShots = 2;
-    state.vaultLocks = 1;
+    state.rampShots = 3;
+    state.vaultLocks = 2;
     state.lockLit = true;
     state.kickbackLit = true;
     state.ballSaveTimer = 10.4;
-    state.petals = { solar: false, lunar: true, comet: false, astral: true };
+    state.petals = { solar: true, lunar: true, comet: false, astral: true };
     layout.rollovers[0].lit = true;
     layout.dropTargets[0].up = false;
     layout.dropTargets[0].dropAnim = 1;
@@ -286,31 +293,38 @@ function applyDeterministicShot(mode) {
     layout.dropTargets[1].dropAnim = 1;
     layout.dropTargets[2].up = false;
     layout.dropTargets[2].dropAnim = 1;
-    layout.flippers[0].angle = layout.flippers[0].activeAngle * 0.85;
+    layout.standupTargets[0].lit = true;
+    layout.standupTargets[1].lit = true;
+    layout.standupTargets[2].hitFlash = 0.9;
+    layout.captiveBall.progress = 0.88;
+    layout.captiveBall.bellPulse = 0.95;
+    layout.flippers[0].angle = layout.flippers[0].activeAngle * 0.88;
     layout.flippers[0].angularVel = -19;
     layout.vault.pulse = 0.9;
 
-    const b = makeBall(248, 520, -340, -820, 0);
+    const b = makeBall(256, 488, 320, -760, 0);
     seedTrail(b, 14, 0.008);
     balls = [b];
 
     addShockwave(state, 246, 588, '#FFE082', 64, 4);
     state.shockwaves[0].life = 0.28;
+    addShockwave(state, layout.captiveBall.endX, layout.captiveBall.endY, '#FFE082', 78, 4);
+    state.shockwaves[1].life = 0.24;
     spawnSparks(state, rng, 250, 594, '#FFE082', 24, 230, 14);
-    spawnSparks(state, rng, 96, 382, '#2BF0DF', 16, 180, 12);
-    addPopup(state, 366, 444, '+16,000 BANK CLEAR • AIM VAULT', '#FFE082', 30);
-    triggerDmdBanner(state, 'A-R-C BANK CLEAR!', 'SHOOT VAULT LOCK +16,000', 5);
-    pushScoreLog(state, 'A-R-C BANK CLEAR', 16000, 'gold');
-    pushScoreLog(state, 'TARGET C', 2400, 'teal');
-    pushScoreLog(state, 'ECLIPSE RAMP', 15000, 'teal');
+    spawnSparks(state, rng, layout.captiveBall.endX, layout.captiveBall.endY, '#FFE082', 22, 210, 18);
+    addPopup(state, 396, 368, '+60,000 CHRONO BELL • AIM O-R-B', '#FFE082', 34);
+    triggerDmdBanner(state, 'CHRONO BELL 4X!', 'FLIPPER COMBO +60,000', 5);
+    pushScoreLog(state, 'CHRONO BELL 4X', 60000, 'gold');
+    pushScoreLog(state, 'A-R-C BANK CLEAR', 16000, 'teal');
+    pushScoreLog(state, 'STANDUP O-R', 6000, 'amber');
     return true;
   }
 
   if (mode === 'multiball') {
-    state.score = 342800;
+    state.score = 384900;
     state.ballNumber = 3;
     state.multiplier = 8;
-    state.comboCount = 5;
+    state.comboCount = 6;
     state.rampShots = 9;
     state.vaultLocks = 3;
     state.multiballActive = true;
@@ -321,13 +335,17 @@ function applyDeterministicShot(mode) {
     state.petals = { solar: true, lunar: true, comet: true, astral: true };
     layout.rollovers.forEach((r) => (r.lit = true));
     layout.bumpers[1].pulse = 1.0;
-    layout.bumpers[0].pulse = 0.6;
+    layout.bumpers[0].pulse = 0.65;
+    layout.bumpers[2].pulse = 0.75;
+    layout.captiveBall.progress = 0.95;
+    layout.captiveBall.bellPulse = 1.0;
+    layout.standupTargets.forEach((st) => (st.lit = true));
     layout.vault.pulse = 0.95;
     layout.flippers[1].angle = layout.flippers[1].activeAngle * 0.78;
     layout.flippers[1].angularVel = 18;
 
     const eclipse = layout.ramps[1];
-    const dist = eclipse.totalLength * 0.54;
+    const dist = eclipse.totalLength * 0.48;
     const sample = sampleRampPoint3D(eclipse, dist);
     const b1 = makeBall(sample.x, sample.y, sample.tx * eclipse.speed, sample.ty * eclipse.speed, sample.z);
     b1.layer = 1;
@@ -335,12 +353,15 @@ function applyDeterministicShot(mode) {
     b1.rampDist = dist;
     seedTrail(b1, 14, 0.008);
 
-    const b2 = makeBall(256, 355, -240, 360, 0);
+    const b2 = makeBall(252, 344, -240, 360, 0);
     seedTrail(b2, 13, 0.008);
 
-    const b3 = makeBall(346, 520, -180, -450, 0);
+    const b3 = makeBall(376, 392, 180, -390, 0);
     seedTrail(b3, 13, 0.008);
-    balls = [b1, b2, b3];
+
+    const b4 = makeBall(226, 520, -160, 420, 0);
+    seedTrail(b4, 13, 0.008);
+    balls = [b1, b2, b3, b4];
 
     addShockwave(state, layout.bumpers[1].x, layout.bumpers[1].y, '#2BF0DF', 92, 4);
     state.shockwaves[0].life = 0.24;
@@ -348,12 +369,12 @@ function applyDeterministicShot(mode) {
     state.shockwaves[1].life = 0.26;
     spawnSparks(state, rng, layout.bumpers[1].x, layout.bumpers[1].y, '#2BF0DF', 28, 260, 20);
     spawnSparks(state, rng, sample.x, sample.y, '#FF6D1A', 24, 220, sample.z + 10);
-    addPopup(state, 444, 154, '+150,000 SUPER JACKPOT!', '#FF6D1A', 76);
-    addPopup(state, 376, 268, '+36,000 MOON HIT', '#2BF0DF', 36);
-    triggerDmdBanner(state, 'GRAND ECLIPSE 8X!', 'SUPER JACKPOT +150,000', 5);
+    addPopup(state, 438, 152, '+150,000 SUPER JACKPOT!', '#FF6D1A', 76);
+    addPopup(state, 362, 268, '+36,000 MOON HIT', '#2BF0DF', 36);
+    triggerDmdBanner(state, 'GRAND ECLIPSE 8X!', '4-BALL FRENZY • +150,000', 5);
     pushScoreLog(state, 'SUPER JACKPOT', 150000, 'ruby');
     pushScoreLog(state, 'GRAND ECLIPSE 8X', 40000, 'ruby');
-    pushScoreLog(state, 'MOON BUMPER 8X', 6000, 'teal');
+    pushScoreLog(state, 'CHRONO BELL 8X', 120000, 'gold');
     return true;
   }
 
